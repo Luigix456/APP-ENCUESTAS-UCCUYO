@@ -287,13 +287,20 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
                         .FontColor("#526071");
                 });
 
+                if (question.ImprovementIndicator is { } indicator)
+                {
+                    var status = indicator.RequiresAttention ? "Requiere atención. " : "";
+                    column.Item().Text(
+                            $"{status}{indicator.Percentage:0.##} % de respuestas Regular o Insuficiente · Umbral {indicator.Threshold:0.##} %")
+                        .FontSize(9)
+                        .FontColor(indicator.RequiresAttention ? "#9d2636" : "#526071");
+                }
+
                 switch (question.Type)
                 {
                     case "SingleChoice":
-                        column.Item().Element(item => ComposeSingleChoice(item, question));
-                        break;
                     case "MultipleChoice":
-                        column.Item().Element(item => ComposeMultipleChoice(item, question));
+                        column.Item().Element(item => ComposeChoice(item, question));
                         break;
                     case "ShortText":
                         column.Item().Element(item => ComposeTextValues(item, "Respuestas abiertas", question.TextValues?.Values ?? []));
@@ -325,33 +332,17 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
             });
         }
 
-        private static void ComposeSingleChoice(IContainer container, SurveyQuestionResultsDto question)
+        private static void ComposeChoice(IContainer container, SurveyQuestionResultsDto question)
         {
             var options = GetChoiceEntries(question.Choice);
 
             container.Column(column =>
             {
-                column.Item().Row(row =>
+                if (question.Type == "MultipleChoice")
                 {
-                    row.ConstantItem(150).Height(130).Svg(BuildDonutSvg(options));
-                    row.RelativeItem().PaddingLeft(10).Element(item => ComposeOptionTable(item, options));
-                });
-
-                if (question.Choice?.Other is not null && question.Choice.Other.Values.Count > 0)
-                {
-                    column.Item().PaddingTop(8).Element(item =>
-                        ComposeTextValues(item, "Textos de Otro", question.Choice.Other.Values));
+                    column.Item().Text("Distribución de selecciones. Porcentajes sobre quienes respondieron.").FontSize(8);
                 }
-            });
-        }
-
-        private static void ComposeMultipleChoice(IContainer container, SurveyQuestionResultsDto question)
-        {
-            var options = GetChoiceEntries(question.Choice);
-
-            container.Column(column =>
-            {
-                column.Item().Element(item => ComposeBarChart(item, options));
+                column.Item().Element(item => ComposeDistribution(item, options));
 
                 if (question.Choice?.Other is not null && question.Choice.Other.Values.Count > 0)
                 {
@@ -371,10 +362,11 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
 
             var rating = question.Rating;
             var entries = rating.Distribution
-                .Select(item => new ChartEntry(
+                .Select((item, index) => new ChartEntry(
                     item.Value.ToString(CultureInfo.InvariantCulture),
                     item.Count,
-                    item.Percentage))
+                    item.Percentage,
+                    ChartColors[index % ChartColors.Length]))
                 .ToArray();
 
             container.Column(column =>
@@ -391,7 +383,7 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
                             ("Respuestas", rating.ResponseCount.ToString(CultureInfo.InvariantCulture))
                         ],
                         columns: 3));
-                column.Item().PaddingTop(6).Element(item => ComposeBarChart(item, entries));
+                column.Item().PaddingTop(6).Element(item => ComposeDistribution(item, entries));
             });
         }
 
@@ -413,9 +405,13 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
                     {
                         row.Item().Text(rowResult.RowText).Bold().FontColor("#122033");
                         row.Item().Text($"{rowResult.TotalResponses} respuestas").FontSize(8).FontColor("#526071");
-                        row.Item().PaddingTop(4).Element(item => ComposeBarChart(
+                        row.Item().PaddingTop(4).Element(item => ComposeDistribution(
                             item,
-                            rowResult.Options.Select(option => new ChartEntry(option.Text, option.Count, option.Percentage)).ToArray()));
+                            rowResult.Options.Select((option, index) => new ChartEntry(
+                                option.Text,
+                                option.Count,
+                                option.Percentage,
+                                ChartColors[index % ChartColors.Length])).ToArray()));
                     });
                 }
             });
@@ -440,7 +436,7 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
             });
         }
 
-        private static void ComposeBarChart(IContainer container, IReadOnlyCollection<ChartEntry> entries)
+        private static void ComposeDistribution(IContainer container, IReadOnlyCollection<ChartEntry> entries)
         {
             if (entries.Count == 0)
             {
@@ -448,29 +444,10 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
                 return;
             }
 
-            var max = Math.Max(1, entries.Max(entry => entry.Count));
-
-            container.Column(column =>
+            container.Row(row =>
             {
-                column.Spacing(5);
-                foreach (var entry in entries)
-                {
-                    column.Item().Column(rowColumn =>
-                    {
-                        rowColumn.Item().Row(row =>
-                        {
-                            row.RelativeItem().Text(entry.Label).FontSize(8).FontColor("#18212f");
-                            row.ConstantItem(95).AlignRight().Text($"{entry.Count} · {FormatPercentage(entry.Percentage)}")
-                                .FontSize(8)
-                                .Bold();
-                        });
-                        rowColumn.Item().Height(8).Background("#edf1ef").Row(row =>
-                        {
-                            row.RelativeItem(Math.Max(entry.Count, 0.001f)).Background(entry.Color);
-                            row.RelativeItem(Math.Max(max - entry.Count, 0.001f));
-                        });
-                    });
-                }
+                row.ConstantItem(130).Height(110).Svg(BuildDonutSvg(entries));
+                row.RelativeItem().PaddingLeft(10).Element(item => ComposeOptionTable(item, entries));
             });
         }
 

@@ -142,7 +142,7 @@ Si PostgreSQL no está disponible o la cadena de conexión no es válida, el hea
 
 ## Entity Framework Core
 
-La migración `InitialInfrastructure` es una migración vacía porque todavía no existen entidades de negocio. Al aplicarla, Entity Framework Core puede crear la tabla técnica `__EFMigrationsHistory` para registrar migraciones aplicadas.
+La migración `InitialInfrastructure` inicializa el historial de Entity Framework Core. Las migraciones posteriores crean las entidades del sistema.
 
 La migración `AddIdentityCore` agrega el núcleo persistente de identidad y autorización. Esa migración no inserta usuarios ni contraseñas y no modifica la configuración de autenticación.
 
@@ -294,6 +294,18 @@ dotnet run \
 
 Antes de ejecutarlo, configurar `ConnectionStrings__DefaultConnection` y aplicar las migraciones existentes. El comando no ejecuta migraciones automáticamente y no requiere credenciales JWT.
 
+## Carga de materias de los planes UCCuyo
+
+Después de aplicar las migraciones y cargar las unidades y carreras, ejecutar desde la carpeta del proyecto con la conexión habitual de PostgreSQL configurada.
+
+```powershell
+dotnet run --project backend/src/AcademicSurveySystem.Api -- --seed-uccuyo-subject-plans
+```
+
+El comando relaciona las materias con el código de carrera, conserva las materias existentes y puede repetirse. El catálogo integrado reúne 1.801 materias y actividades curriculares de 60 PDF. Se excluyeron siete requisitos que no son materias ni actividades de cursado. Las opciones de optativa, los módulos, las prácticas y los trabajos finales se conservan.
+
+Los planes sin año usan el valor 0, que se muestra como «Año sin especificar». Si el plan indica «Semestral» sin numerarlo, se mantiene esa etiqueta. Los otros períodos se conservan según el PDF. El archivo integrado registra el PDF y la página de cada entrada. Las maestrías en Gestión de Nuevas Tecnologías en Comunicación y en Evaluación Psicológica con Mención en TCC quedan sin materias porque el conjunto no contiene sus PDF.
+
 ## Reset de contraseña de administrador
 
 El comando `--reset-admin-password` permite restablecer la contraseña de un usuario administrador existente. No crea usuarios nuevos, no asigna roles, no modifica permisos, no emite JWT y no ejecuta migraciones automáticamente.
@@ -432,7 +444,7 @@ Authorization: Bearer TOKEN_JWT_EMITIDO
 
 Este endpoint devuelve los datos del usuario desde claims del token y no consulta la base de datos en esta etapa.
 
-La autorización futura se realizará por permisos mediante claims `permission`, por ejemplo con `[RequirePermission("identity.users.read")]` o políticas `Permission:identity.users.read`.
+La API autoriza las operaciones mediante claims `permission`, con atributos como `[RequirePermission("identity.users.read")]` y políticas como `Permission:identity.users.read`.
 
 Todavía no existen refresh tokens, recuperación de contraseña, cambio de contraseña, registro público ni frontend de login.
 
@@ -966,7 +978,7 @@ Ejemplo de creación:
 }
 ```
 
-Todavía no existe frontend académico para administración completa. El backend no genera todavía imágenes QR binarias.
+El frontend permite gestionar las asignaciones desde el contexto académico y abrir la sesión correspondiente.
 
 ## Sesiones de Encuesta y QR Temporal
 
@@ -977,7 +989,7 @@ Cada sesión genera un `accessCode` único y URL-safe. Ese código se usa para c
 - `publicPath`: ruta pública relativa.
 - `publicUrl`: URL pública completa, opcional si el entorno permite construirla.
 
-El QR debe apuntar a `publicUrl` o, si no está disponible, a `publicPath`. El backend todavía no genera una imagen QR binaria ni agrega librerías externas para QR.
+El frontend genera un QR a partir de la URL pública de la sesión. Usa `publicPath` con el origen público del frontend cuando la API devuelve una ruta relativa.
 
 El acceso público sólo es válido cuando la sesión está `Open`, activa y no vencida. Cerrar, cancelar, desactivar o vencer la sesión invalida el QR.
 
@@ -1172,6 +1184,96 @@ npm install
 npm run dev
 ```
 
-## Estado Actual
+## Manual de las operaciones del MVP
 
-Infraestructura inicial de persistencia configurada. El núcleo persistente de identidad ya existe con `User`, `Role`, `Permission`, `UserRole` y `RolePermission`, más un catálogo inicial de cuatro roles y catorce permisos. Existe un comando explícito e idempotente para crear el primer administrador con contraseña hasheada. La API ya cuenta con login básico, emisión de JWT, endpoint protegido `/api/auth/me`, autorización por permisos, administración protegida de usuarios, activación/desactivación, reemplazo de roles y consulta de roles disponibles. El dominio académico ya incluye carreras, materias, docentes, ciclos lectivos y asignaciones docente-materia-ciclo con persistencia EF Core. Ya existen endpoints académicos protegidos para `Career`, `AcademicCycle`, `Subject`, `Teacher` y `TeacherSubjectAssignment`. También existen asociaciones protegidas entre usuarios y carreras, endpoints protegidos para administrar plantillas de encuestas dinámicas, asignarlas a contextos académicos, gestionar sesiones temporales de encuesta con `accessCode`, consultar resultados con alcance por permisos, generar reportes JSON/PDF on-demand y consultar auditoría con `audit.read`. Existe un endpoint público para consultar una sesión abierta, activa y vigente sin JWT. Todavía no existe importación CSV/XLSX, comparación histórica, ayuda contextual ni tokens anónimos. El backend todavía no genera imágenes QR binarias.
+1. **Ajustar permisos de una cuenta.** Ingresar a **Usuarios**, abrir el detalle de la cuenta y editar **Permisos de encuestas**. Se pueden heredar los permisos de los roles o elegir permisos de plantillas, sesiones, resultados e informes para esa cuenta. La consulta de resultados institucionales requiere un rol de Administración o Decana. El alcance por carrera se configura en **Carreras asociadas**. Los cambios se incorporan al JWT del próximo inicio de sesión. Los JWT ya emitidos conservan sus permisos hasta vencer.
+2. **Cargar una carrera.** Elegir el tipo en el catálogo académico. El sistema admite Pregrado, Grado, Posgrado, Maestría y Diplomatura, además de Curso y Otro. Los registros clasificados anteriormente como «Grado / pregrado» se conservan y pueden reclasificarse desde su ficha.
+3. **Crear o duplicar una encuesta.** En **Encuestas**, se puede iniciar una plantilla nueva o abrir la vista previa de una versión y pulsar **Duplicar encuesta**. La copia tiene su propio historial y queda como borrador con las preguntas, opciones y filas de la original. Tras revisar la copia, publicarla antes de asignarla. El formulario por QR recibe respuestas anónimas.
+4. **Asignar y aplicar.** Elegir la plantilla publicada y el contexto de carrera, materia y ciclo lectivo. Al seleccionar varios docentes, el sistema crea una asignación por docente. En **Sesiones**, abrir la sesión de la asignación correspondiente, mostrar el QR y cerrar la sesión al finalizar la toma.
+5. **Consultar y exportar.** En **Resultados**, filtrar por encuesta, carrera, materia, docente o ciclo y abrir una asignación. Las preguntas cerradas muestran cantidades, porcentajes y gráficos circulares. En las preguntas de opción múltiple, el tamaño de cada sector representa su proporción de selecciones y la leyenda muestra el porcentaje de personas que eligió esa opción.
+6. **Detectar áreas de mejora.** Para una escala cualitativa, usar las etiquetas «Excelente», «Muy bueno», «Bueno», «Regular» e «Insuficiente» como opciones de una pregunta cerrada o de matriz. El indicador combina «Regular» e «Insuficiente» y muestra **Requiere atención** cuando supera el 30 %. En las preguntas de opción múltiple se cuenta una sola vez a quien elige ambas categorías. En las matrices se calcula sobre las filas respondidas. El porcentaje y el indicador aparecen en resultados, en la vista imprimible y en el PDF.
+7. **Consultar actividad.** En **Auditoría**, filtrar por módulo y acción. Los resultados del inicio de sesión se registran como `identity.login.succeeded` o `identity.login.failed`. La auditoría del intento no incluye las credenciales ingresadas.
+
+La personalización de permisos requiere aplicar la migración `AddUserPermissionCustomization` con el procedimiento de Entity Framework Core indicado arriba. El endpoint `PUT /api/identity/users/{id}/permissions` recibe `permissionCodes` como lista, o como `null` para volver a heredar los permisos del rol. El endpoint `POST /api/surveys/{id}/duplicate` devuelve la nueva encuesta en estado borrador.
+
+## Diagrama entidad-relación
+
+El esquema resume las relaciones principales de PostgreSQL. Las claves de las entidades usan UUID. Los eventos de auditoría pueden conservar el identificador del actor mediante una referencia lógica.
+
+```mermaid
+erDiagram
+    USERS {
+        uuid id PK
+        string_array custom_permission_codes
+    }
+    SURVEYS {
+        uuid id PK
+        uuid version_group_id
+        int version_number
+        uuid based_on_survey_id FK
+    }
+    USERS ||--o{ USER_ROLES : tiene
+    ROLES ||--o{ USER_ROLES : asignado
+    ROLES ||--o{ ROLE_PERMISSIONS : define
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : incluye
+    USERS ||--o{ USER_CAREERS : consulta
+    CAREERS ||--o{ USER_CAREERS : delimita
+    ACADEMIC_UNITS ||--o{ CAREERS : organiza
+    CAREERS ||--o{ SUBJECTS : contiene
+    SUBJECTS ||--o{ SUBJECT_ENROLLMENTS : registra
+    ACADEMIC_CYCLES ||--o{ SUBJECT_ENROLLMENTS : periodiza
+    SUBJECTS ||--o{ TEACHER_SUBJECT_ASSIGNMENTS : vincula
+    TEACHERS ||--o{ TEACHER_SUBJECT_ASSIGNMENTS : dicta
+    ACADEMIC_CYCLES ||--o{ TEACHER_SUBJECT_ASSIGNMENTS : periodiza
+    USERS ||--o{ SURVEYS : crea
+    SURVEYS |o--o{ SURVEYS : origina_version
+    SURVEYS ||--o{ SURVEY_SECTIONS : contiene
+    SURVEY_SECTIONS ||--o{ SURVEY_QUESTIONS : contiene
+    SURVEY_QUESTIONS ||--o{ SURVEY_QUESTION_OPTIONS : ofrece
+    SURVEY_QUESTIONS ||--o{ SURVEY_MATRIX_ROWS : contiene
+    SURVEYS ||--o{ SURVEY_ASSIGNMENTS : aplica
+    TEACHER_SUBJECT_ASSIGNMENTS ||--o{ SURVEY_ASSIGNMENTS : contextualiza
+    SURVEY_ASSIGNMENTS ||--o{ SURVEY_SESSIONS : programa
+    SURVEYS ||--o{ SURVEY_RESPONSES : recibe
+    SURVEY_SESSIONS ||--o{ SURVEY_RESPONSES : recibe
+    SURVEY_RESPONSES ||--o{ SURVEY_ANSWERS : contiene
+    SURVEY_QUESTIONS ||--o{ SURVEY_ANSWERS : respondida
+    SURVEY_ANSWERS ||--o{ SURVEY_ANSWER_OPTIONS : selecciona
+    SURVEY_QUESTION_OPTIONS ||--o{ SURVEY_ANSWER_OPTIONS : seleccionada
+    SURVEY_ANSWERS ||--o{ SURVEY_MATRIX_ANSWERS : detalla
+    SURVEY_MATRIX_ROWS ||--o{ SURVEY_MATRIX_ANSWERS : respondida
+    SURVEY_QUESTION_OPTIONS ||--o{ SURVEY_MATRIX_ANSWERS : seleccionada
+    USERS |o--o{ AUDIT_ENTRIES : realiza
+```
+
+## Diagrama de clases
+
+```mermaid
+classDiagram
+    SurveyTemplateService ..> Survey : crea, duplica y versiona
+    Survey "1" *-- "0..*" SurveySection
+    SurveySection "1" *-- "0..*" SurveyQuestion
+    SurveyQuestion "1" *-- "0..*" SurveyQuestionOption
+    SurveyQuestion "1" *-- "0..*" SurveyMatrixRow
+    SurveyAssignment "*" --> "1" Survey
+    SurveyAssignment "*" --> "1" TeacherSubjectAssignment
+    TeacherSubjectAssignment "*" --> "1" Teacher
+    TeacherSubjectAssignment "*" --> "1" Subject
+    TeacherSubjectAssignment "*" --> "1" AcademicCycle
+    SurveySessionService ..> SurveySession : administra
+    SurveySession "*" --> "1" SurveyAssignment
+    SurveyResponseService ..> SurveySession : valida
+    SurveyResponseService ..> SurveyResponse : registra
+    SurveyResponse "*" --> "1" SurveySession
+    SurveyResponse "1" *-- "0..*" SurveyAnswer
+    SurveyAnswer "1" *-- "0..*" SurveyAnswerOption
+    SurveyAnswer "1" *-- "0..*" SurveyMatrixAnswer
+    SurveyResultsService ..> SurveyResultsCalculator : agrega
+    SurveyResultsCalculator ..> SurveyQuestionResultsDto : calcula
+    SurveyQuestionResultsDto --> SurveyImprovementIndicatorDto
+    QuestPdfReportGenerator ..> SurveyQuestionResultsDto : presenta
+    UserManagementService ..> User : ajusta permisos
+    AuthenticationService ..> EfAuthenticationUserStore : carga identidad
+    EfAuthenticationUserStore ..> User : resuelve permisos
+    AuditWriter ..> AuditEntry : registra
+```

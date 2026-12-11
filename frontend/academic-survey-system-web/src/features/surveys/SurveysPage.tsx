@@ -32,7 +32,6 @@ interface SurveyCreateFormState {
   title: string;
   description: string;
   target: SurveyTarget;
-  isAnonymous: boolean;
 }
 
 interface SurveyTemplateFamily {
@@ -80,7 +79,6 @@ const initialCreateForm: SurveyCreateFormState = {
   title: '',
   description: '',
   target: 'Student',
-  isAnonymous: true
 };
 
 export function SurveysPage() {
@@ -220,7 +218,7 @@ export function SurveysPage() {
           title: createForm.title.trim(),
           description: trimmedOrNull(createForm.description),
           target: createForm.target,
-          isAnonymous: createForm.isAnonymous
+          isAnonymous: true
         },
         accessToken,
         auth.logout
@@ -419,7 +417,7 @@ export function SurveysPage() {
           <label><span>Título</span><input autoFocus className="text-input" maxLength={200} onChange={(event) => { setCreateForm((current) => ({ ...current, title: event.target.value })); setCreateError(null); }} required type="text" value={createForm.title} /></label>
           <label><span>Descripción <small>(opcional)</small></span><textarea className="text-area" maxLength={1000} onChange={(event) => setCreateForm((current) => ({ ...current, description: event.target.value }))} rows={4} value={createForm.description} /></label>
           <label><span>¿Quién responderá?</span><select className="text-input" onChange={(event) => setCreateForm((current) => ({ ...current, target: event.target.value as SurveyTarget }))} value={createForm.target}>{SURVEY_TARGETS.map((target) => <option key={target} value={target}>{formatSurveyTarget(target)}</option>)}</select></label>
-          <label className="checkbox-field"><input checked={createForm.isAnonymous} onChange={(event) => setCreateForm((current) => ({ ...current, isAnonymous: event.target.checked }))} type="checkbox" /><span>Respuestas anónimas</span></label>
+          <p className="inline-message">Las respuestas se reciben de forma anónima.</p>
           {createError ? <p className="submit-error" role="alert">{createError}</p> : null}
           <div className="modal-footer-actions">
             <button className="secondary-button" disabled={isCreating} onClick={() => setShowCreateModal(false)} type="button">Cancelar</button>

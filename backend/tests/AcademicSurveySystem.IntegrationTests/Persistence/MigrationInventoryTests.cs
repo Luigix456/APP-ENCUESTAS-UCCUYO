@@ -6,7 +6,7 @@ namespace AcademicSurveySystem.IntegrationTests.Persistence;
 public sealed class MigrationInventoryTests
 {
     [Fact]
-    public void ApplicationDbContext_HasExpectedMigrationsWithoutSurveyTemplateEndpointMigration()
+    public void ApplicationDbContext_HasExpectedMigrations()
     {
         using var context = CreateContext();
 
@@ -29,7 +29,8 @@ public sealed class MigrationInventoryTests
                 "20261001090000_AddAcademicUnits",
                 "20261001202811_AddSubjectEnrollmentAndResponseTargets",
                 "20261005220410_AddAuditTrail",
-                "20261006021741_AddQuestionLineage"
+                "20261006021741_AddQuestionLineage",
+                "20261211001505_AddUserPermissionCustomization"
             ],
             migrations);
     }

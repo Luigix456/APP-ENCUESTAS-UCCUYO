@@ -2,6 +2,7 @@ import { ApiClientError } from '../../api/apiClient';
 import type { AcademicCycleDto, SubjectDto, TeacherDto, TeacherSubjectAssignmentDto } from '../../types/academicCatalog';
 import type { SurveySummaryDto } from '../../types/surveys';
 import { SURVEY_TARGET_LABELS } from '../../types/surveys';
+import { formatPeriod as formatSubjectPeriod, formatSubjectYear } from '../academic-catalog/academicCatalogUi';
 
 export const READ_SURVEY_ASSIGNMENTS_PERMISSION = 'surveys.templates.read';
 export const MANAGE_SURVEY_ASSIGNMENTS_PERMISSION = 'surveys.templates.manage';
@@ -45,7 +46,7 @@ export function formatAcademicCycleParts(year: number, period: string): string {
 }
 
 export function formatSubject(subject: SubjectDto): string {
-  return `${subject.name} · ${subject.year}° · ${formatPeriod(subject.period)}`;
+  return `${subject.name} · ${formatSubjectYear(subject.year)} · ${formatSubjectPeriod(subject.period)}`;
 }
 
 export function formatTeacher(teacher: TeacherDto): string {

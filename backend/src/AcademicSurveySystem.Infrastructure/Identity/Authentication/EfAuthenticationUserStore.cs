@@ -1,4 +1,5 @@
 using AcademicSurveySystem.Application.Identity.Authentication;
+using AcademicSurveySystem.Domain.Identity;
 using AcademicSurveySystem.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,25 +14,43 @@ public sealed class EfAuthenticationUserStore : IAuthenticationUserStore
         _dbContext = dbContext;
     }
 
-    public Task<AuthenticationUserSnapshot?> FindByNormalizedEmailAsync(
+    public async Task<AuthenticationUserSnapshot?> FindByNormalizedEmailAsync(
         string normalizedEmail,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Users
+        var user = await _dbContext.Users
             .Where(user => user.NormalizedEmail == normalizedEmail)
-            .Select(user => new AuthenticationUserSnapshot(
+            .Select(user => new
+            {
                 user.Id,
                 user.FirstName,
                 user.LastName,
                 user.Email,
                 user.PasswordHash,
                 user.Status,
-                user.UserRoles.Select(userRole => userRole.Role.Code).ToArray(),
-                user.UserRoles
+                user.CustomPermissionCodes,
+                Roles = user.UserRoles.Select(userRole => userRole.Role.Code).ToArray(),
+                Permissions = user.UserRoles
                     .SelectMany(userRole => userRole.Role.RolePermissions)
                     .Select(rolePermission => rolePermission.Permission.Code)
-                    .ToArray()))
+                    .ToArray()
+            })
             .SingleOrDefaultAsync(cancellationToken);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var permissionCodes = user.CustomPermissionCodes is null
+            ? user.Permissions
+            : user.Permissions.Except(IdentityCatalog.CustomizablePermissions, StringComparer.Ordinal)
+                .Union(user.CustomPermissionCodes.Where(code =>
+                    code != "results.read_all" || user.Permissions.Contains(code)), StringComparer.Ordinal)
+                .ToArray();
+
+        return new AuthenticationUserSnapshot(
+            user.Id, user.FirstName, user.LastName, user.Email, user.PasswordHash, user.Status,
+            user.Roles, permissionCodes);
     }
 
     public async Task UpdatePasswordHashAsync(

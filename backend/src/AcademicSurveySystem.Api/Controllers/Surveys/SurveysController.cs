@@ -159,6 +159,23 @@ public sealed class SurveysController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>Crea una copia independiente de la estructura de una encuesta.</summary>
+    [HttpPost("{id:guid}/duplicate")]
+    [RequirePermission(ManagePermission)]
+    [ProducesResponseType(typeof(SurveyDetailDto), StatusCodes.Status201Created)]
+    public async Task<IActionResult> Duplicate(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _surveyTemplateService.DuplicateSurveyAsync(id, userId, cancellationToken);
+        return result.Succeeded
+            ? CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value)
+            : ToActionResult(result);
+    }
+
     /// <summary>
     /// Actualiza una plantilla de encuesta.
     /// </summary>

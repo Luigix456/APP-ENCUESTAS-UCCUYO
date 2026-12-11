@@ -37,4 +37,9 @@ public interface IUserManagementService
         Guid userId,
         UpdateUserRolesRequest request,
         CancellationToken cancellationToken);
+
+    Task<ApplicationResult<UserDto>> ReplaceUserPermissionsAsync(
+        Guid userId,
+        UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken);
 }

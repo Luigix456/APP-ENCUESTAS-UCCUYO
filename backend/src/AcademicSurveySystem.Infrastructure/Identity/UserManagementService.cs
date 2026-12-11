@@ -320,6 +320,51 @@ public sealed class UserManagementService : IUserManagementService
         }
     }
 
+    public async Task<ApplicationResult<UserDto>> ReplaceUserPermissionsAsync(
+        Guid userId,
+        UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await _dbContext.Users
+            .Include(item => item.UserRoles)
+            .ThenInclude(userRole => userRole.Role)
+            .SingleOrDefaultAsync(item => item.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return ApplicationResult<UserDto>.NotFound("User was not found.");
+        }
+
+        if (request.PermissionCodes?.Contains("results.read_all", StringComparer.Ordinal) == true
+            && !user.UserRoles.Any(item => item.Role.Code is "administrator" or "dean"))
+        {
+            return ApplicationResult<UserDto>.Validation([
+                new ApplicationError("Identity.InstitutionalResultsNotAllowed", "Los resultados de toda la institución requieren el rol de Administración o Decana.")
+            ]);
+        }
+
+        try
+        {
+            var previousPermissionCodes = user.CustomPermissionCodes;
+            user.SetCustomPermissions(request.PermissionCodes, DateTimeOffset.UtcNow);
+            await _auditWriter.WriteAsync(
+                "identity.user.permissions_updated",
+                "identity",
+                "User",
+                user.Id,
+                $"Actualizó los permisos del usuario {BuildDisplayName(user)}.",
+                new { previousPermissionCodes, user.CustomPermissionCodes },
+                cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return ApplicationResult<UserDto>.Success(MapUser(user));
+        }
+        catch (DomainException exception)
+        {
+            return ApplicationResult<UserDto>.Validation([
+                new ApplicationError("Identity.InvalidPermissionAssignment", exception.Message)
+            ]);
+        }
+    }
+
     private async Task<ApplicationResult> ChangeUserStatusAsync(
         Guid userId,
         bool activate,
@@ -421,7 +466,8 @@ public sealed class UserManagementService : IUserManagementService
                     userRole.Role.Name))
                 .ToArray(),
             user.CreatedAtUtc,
-            user.UpdatedAtUtc);
+            user.UpdatedAtUtc,
+            user.CustomPermissionCodes);
     }
 
     private async Task<bool> EmailExistsAsync(

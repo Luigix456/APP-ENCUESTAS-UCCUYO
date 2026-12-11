@@ -1,26 +1,25 @@
 import type { SurveyChoiceResultsDto } from '../../../types/results';
-import { HorizontalBar } from './HorizontalBar';
-
-export function ChoiceResultView({ choice }: { choice: SurveyChoiceResultsDto | null }) {
+import { DonutChart } from './DonutChart';
+export function ChoiceResultView({ choice, chartTitle, multiple }: {
+  choice: SurveyChoiceResultsDto | null;
+  chartTitle: string;
+  multiple: boolean;
+}) {
   if (!choice) {
     return <p>No hay datos de opciones para esta pregunta.</p>;
   }
 
   return (
     <div className="result-subsection">
-      <div className="result-bars">
-        {choice.options.map((option) => (
-          <HorizontalBar
-            count={option.count}
-            key={option.optionId}
-            label={option.text}
-            percentage={option.percentage}
-          />
-        ))}
-        {choice.other ? (
-          <HorizontalBar count={choice.other.count} label="Otro" percentage={choice.other.percentage} />
-        ) : null}
-      </div>
+      <DonutChart
+        entries={[
+          ...choice.options.map(({ text, count, percentage }) => ({ label: text, count, percentage })),
+          ...(choice.other ? [{ label: 'Otro', count: choice.other.count, percentage: choice.other.percentage }] : [])
+        ]}
+        selections={multiple}
+        showLegend
+        title={chartTitle}
+      />
 
       {choice.other ? (
         <section className="text-response-section">

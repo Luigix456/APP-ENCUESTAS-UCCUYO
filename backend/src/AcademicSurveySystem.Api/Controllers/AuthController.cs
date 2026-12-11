@@ -1,9 +1,11 @@
 using System.IdentityModel.Tokens.Jwt;
+using AcademicSurveySystem.Application.Audit;
 using AcademicSurveySystem.Application.Common.Authentication;
 using AcademicSurveySystem.Application.Identity.Authentication;
 using AcademicSurveySystem.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace AcademicSurveySystem.Api.Controllers;
 
@@ -18,10 +20,17 @@ public sealed class AuthController : ControllerBase
     private const string DisabledUserMessage = "El usuario no se encuentra habilitado para acceder.";
 
     private readonly IAuthenticationService _authenticationService;
+    private readonly IAuditWriter _auditWriter;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IAuthenticationService authenticationService)
+    public AuthController(
+        IAuthenticationService authenticationService,
+        IAuditWriter auditWriter,
+        ILogger<AuthController> logger)
     {
         _authenticationService = authenticationService;
+        _auditWriter = auditWriter;
+        _logger = logger;
     }
 
     /// <summary>
@@ -48,6 +57,12 @@ public sealed class AuthController : ControllerBase
         }
 
         var result = await _authenticationService.LoginAsync(request, cancellationToken);
+
+        if (result.Succeeded || result.FailureReason is AuthenticationFailureReason.InvalidCredentials
+            or AuthenticationFailureReason.UserInactive or AuthenticationFailureReason.UserBlocked)
+        {
+            await RecordLoginAsync(result, cancellationToken);
+        }
 
         if (result.Succeeded)
         {
@@ -78,6 +93,25 @@ public sealed class AuthController : ControllerBase
                     message = "No se pudo completar el inicio de sesión."
                 })
         };
+    }
+
+    private async Task RecordLoginAsync(AuthenticationResult result, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _auditWriter.WriteAsync(
+                result.Succeeded ? "identity.login.succeeded" : "identity.login.failed",
+                "identity",
+                "User",
+                result.Response?.User.Id,
+                result.Succeeded ? "Inició sesión." : "Se rechazó un intento de inicio de sesión.",
+                cancellationToken: cancellationToken);
+            await _auditWriter.FlushAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            _logger.LogWarning("No se pudo guardar el evento de auditoría de inicio de sesión. Resultado: {Succeeded}.", result.Succeeded);
+        }
     }
 
     /// <summary>

@@ -26,6 +26,11 @@ public interface ISurveyTemplateService
         Guid currentUserId,
         CancellationToken cancellationToken);
 
+    Task<ApplicationResult<SurveyDetailDto>> DuplicateSurveyAsync(
+        Guid surveyId,
+        Guid currentUserId,
+        CancellationToken cancellationToken);
+
     Task<ApplicationResult> UpdateSurveyAsync(
         Guid id,
         UpdateSurveyRequest request,

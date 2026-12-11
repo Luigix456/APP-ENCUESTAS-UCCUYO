@@ -325,6 +325,29 @@ if (seedUccuyoAcademicCatalog)
     }
 }
 
+if (maintenanceCommandLine.SeedUccuyoSubjectPlans)
+{
+    using var scope = app.Services.CreateScope();
+    var seeder = scope.ServiceProvider.GetRequiredService<UccuyoSubjectSeeder>();
+
+    try
+    {
+        var result = await seeder.SeedAsync();
+        Console.WriteLine($"Planes UCCuyo cargados. Carreras: {result.Careers}. Materias agregadas: {result.Created}. Materias existentes: {result.Existing}.");
+        return 0;
+    }
+    catch (InvalidOperationException exception)
+    {
+        Console.WriteLine($"La carga de materias UCCuyo se detuvo: {exception.Message}");
+        return 1;
+    }
+    catch (DbUpdateException)
+    {
+        Console.WriteLine("La carga de materias UCCuyo se detuvo por un conflicto de base de datos. No se guardó el lote.");
+        return 1;
+    }
+}
+
 app.Run();
 
 return 0;

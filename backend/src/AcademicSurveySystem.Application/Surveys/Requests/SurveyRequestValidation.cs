@@ -9,6 +9,7 @@ internal static class SurveyRequestValidation
         string? title,
         string? description,
         string? target,
+        bool isAnonymous,
         ICollection<ApplicationError> errors)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -30,6 +31,11 @@ internal static class SurveyRequestValidation
         else if (!Enum.TryParse<SurveyTarget>(target.Trim(), ignoreCase: true, out _))
         {
             errors.Add(new ApplicationError("Survey.TargetInvalid", "Target is invalid."));
+        }
+
+        if (!isAnonymous)
+        {
+            errors.Add(new ApplicationError("Survey.AnonymityRequired", "Las encuestas se responden de forma anónima."));
         }
     }
 

@@ -105,9 +105,9 @@ public sealed partial class Subject
 
     private static void EnsureYear(int year)
     {
-        if (year is < 1 or > 10)
+        if (year is < 0 or > 10)
         {
-            throw new DomainException("Year must be between 1 and 10.");
+            throw new DomainException("Year must be zero (unspecified) or between 1 and 10.");
         }
     }
 

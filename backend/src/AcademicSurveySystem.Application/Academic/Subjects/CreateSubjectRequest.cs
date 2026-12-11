@@ -51,9 +51,9 @@ public sealed record CreateSubjectRequest(
             return;
         }
 
-        if (year is < 1 or > 10)
+        if (year is < 0 or > 10)
         {
-            errors.Add(new ApplicationError("Subject.YearInvalid", "Year must be between 1 and 10."));
+            errors.Add(new ApplicationError("Subject.YearInvalid", "Year must be zero (unspecified) or between 1 and 10."));
         }
     }
 

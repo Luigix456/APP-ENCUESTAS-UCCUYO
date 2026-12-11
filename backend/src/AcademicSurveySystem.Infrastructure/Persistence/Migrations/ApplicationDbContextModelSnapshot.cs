@@ -874,6 +874,10 @@ namespace AcademicSurveySystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string[]>("CustomPermissionCodes")
+                        .HasColumnType("text[]")
+                        .HasColumnName("custom_permission_codes");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)

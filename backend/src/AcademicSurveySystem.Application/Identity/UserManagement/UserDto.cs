@@ -8,4 +8,5 @@ public sealed record UserDto(
     string Status,
     IReadOnlyCollection<UserRoleDto> Roles,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    IReadOnlyCollection<string>? CustomPermissionCodes = null);

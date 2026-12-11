@@ -8,7 +8,7 @@ namespace AcademicSurveySystem.Application.Surveys.Requests;
 /// <param name="Title">Título visible de la encuesta.</param>
 /// <param name="Description">Descripción opcional de la encuesta.</param>
 /// <param name="Target">Audiencia objetivo de la encuesta.</param>
-/// <param name="IsAnonymous">Indica si las respuestas serán anónimas.</param>
+/// <param name="IsAnonymous">Debe ser verdadero para encuestas de este MVP.</param>
 public sealed record UpdateSurveyRequest(
     string? Title,
     string? Description,
@@ -19,7 +19,7 @@ public sealed record UpdateSurveyRequest(
     {
         var errors = new List<ApplicationError>();
 
-        SurveyRequestValidation.ValidateSurveyText(Title, Description, Target, errors);
+        SurveyRequestValidation.ValidateSurveyText(Title, Description, Target, IsAnonymous, errors);
 
         return errors;
     }

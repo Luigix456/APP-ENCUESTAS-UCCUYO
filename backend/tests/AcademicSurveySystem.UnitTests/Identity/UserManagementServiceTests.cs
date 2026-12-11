@@ -20,6 +20,32 @@ public sealed class UserManagementServiceTests
     private const string PasswordHash = "HASHED_PASSWORD";
 
     [Fact]
+    public async Task CustomPermissions_ReplaceWorkflowPermissionsAndCannotGrantInstitutionalScopeToDirector()
+    {
+        using var context = CreateContext();
+        var service = CreateService(context, new FakePasswordHasher());
+        const string email = "director@institucion.edu.ar";
+        var user = (await service.CreateUserAsync(CreateRequest(email: email), CancellationToken.None)).Value!;
+        var authentication = CreateAuthenticationService(context);
+
+        var refused = await service.ReplaceUserPermissionsAsync(
+            user.Id, new(["results.read_all"]), CancellationToken.None);
+        var updated = await service.ReplaceUserPermissionsAsync(
+            user.Id, new(["surveys.templates.manage"]), CancellationToken.None);
+        var changed = await authentication.LoginAsync(new(email, PlainPassword), CancellationToken.None);
+        await service.ReplaceUserPermissionsAsync(user.Id, new(null), CancellationToken.None);
+        var restored = await authentication.LoginAsync(new(email, PlainPassword), CancellationToken.None);
+
+        Assert.Equal(ApplicationResultStatus.Validation, refused.Status);
+        Assert.True(updated.Succeeded);
+        Assert.Contains("surveys.templates.manage", changed.Response!.User.Permissions);
+        Assert.Contains("academic.catalog.read", changed.Response.User.Permissions);
+        Assert.DoesNotContain("results.read_career", changed.Response.User.Permissions);
+        Assert.Contains("results.read_career", restored.Response!.User.Permissions);
+        Assert.DoesNotContain("surveys.templates.manage", restored.Response.User.Permissions);
+    }
+
+    [Fact]
     public async Task CreateUserAsync_WithValidRequest_CreatesActiveUserWithHashedPassword()
     {
         using var context = CreateContext();

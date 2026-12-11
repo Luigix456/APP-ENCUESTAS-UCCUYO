@@ -1,6 +1,7 @@
 import type { SurveyQuestionResultsDto } from '../../../types/results';
 import { formatQuestionType } from '../resultsUi';
 import { ChoiceResultView } from './ChoiceResultView';
+import { ImprovementIndicator } from './ImprovementIndicator';
 import { MatrixResultView } from './MatrixResultView';
 import { RatingResultView } from './RatingResultView';
 import { TextResultView } from './TextResultView';
@@ -16,6 +17,7 @@ export function QuestionResultCard({ question }: { question: SurveyQuestionResul
         <span className="status-badge">{question.responseCount} respuestas</span>
       </header>
 
+      <ImprovementIndicator indicator={question.improvementIndicator} />
       {renderQuestionResult(question)}
 
       {question.comments.length > 0 ? (
@@ -38,7 +40,7 @@ function renderQuestionResult(question: SurveyQuestionResultsDto) {
   switch (question.type) {
     case 'SingleChoice':
     case 'MultipleChoice':
-      return <ChoiceResultView choice={question.choice} />;
+      return <ChoiceResultView choice={question.choice} chartTitle={`Distribución para ${question.text}`} multiple={question.type === 'MultipleChoice'} />;
     case 'ShortText':
       return <TextResultView textValues={question.textValues} />;
     case 'LongText':

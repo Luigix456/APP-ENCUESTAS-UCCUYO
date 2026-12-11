@@ -1,5 +1,5 @@
 import type { SurveyMatrixResultsDto } from '../../../types/results';
-import { HorizontalBar } from './HorizontalBar';
+import { DonutChart } from './DonutChart';
 
 export function MatrixResultView({ matrix }: { matrix: SurveyMatrixResultsDto | null }) {
   if (!matrix) {
@@ -18,16 +18,11 @@ export function MatrixResultView({ matrix }: { matrix: SurveyMatrixResultsDto | 
             <h4>{row.rowText}</h4>
             <span>{row.totalResponses} respuestas</span>
           </header>
-          <div className="result-bars">
-            {row.options.map((option) => (
-              <HorizontalBar
-                count={option.count}
-                key={option.optionId}
-                label={option.text}
-                percentage={option.percentage}
-              />
-            ))}
-          </div>
+          <DonutChart
+            entries={row.options.map(({ text, count, percentage }) => ({ label: text, count, percentage }))}
+            showLegend
+            title={`Distribución de respuestas para ${row.rowText}`}
+          />
         </section>
       ))}
     </div>

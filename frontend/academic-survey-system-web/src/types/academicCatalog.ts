@@ -1,6 +1,6 @@
-export type CareerType = 'Undergraduate' | 'Postgraduate' | 'Course' | 'Other';
+export type CareerType = 'Undergraduate' | 'PreDegree' | 'Degree' | 'Postgraduate' | 'Master' | 'Diploma' | 'Course' | 'Other';
 
-export type SubjectPeriod = 'Annual' | 'FirstSemester' | 'SecondSemester';
+export type SubjectPeriod = 'Annual' | 'FirstSemester' | 'SecondSemester' | 'Semester' | 'FourMonth' | 'FirstFourMonth' | 'SecondFourMonth' | 'ThirdFourMonth' | 'FourthFourMonth' | 'Monthly' | 'Bimonthly' | 'TwiceMonthly' | 'Quarterly' | 'Unspecified';
 
 export type AcademicCyclePeriod = 'Annual' | 'FirstSemester' | 'SecondSemester';
 
@@ -218,9 +218,13 @@ export interface UpdateTeacherSubjectAssignmentRequest {
   teachingRole: string;
 }
 
-export const CAREER_TYPES: CareerType[] = ['Undergraduate', 'Postgraduate', 'Course', 'Other'];
+export const CAREER_TYPES: CareerType[] = ['PreDegree', 'Degree', 'Postgraduate', 'Master', 'Diploma', 'Course', 'Other', 'Undergraduate'];
 
-export const SUBJECT_PERIODS: SubjectPeriod[] = ['Annual', 'FirstSemester', 'SecondSemester'];
+export const SUBJECT_PERIODS: SubjectPeriod[] = [
+  'Annual', 'FirstSemester', 'SecondSemester',
+  'Semester', 'FourMonth', 'FirstFourMonth', 'SecondFourMonth', 'ThirdFourMonth', 'FourthFourMonth',
+  'Monthly', 'Bimonthly', 'TwiceMonthly', 'Quarterly', 'Unspecified'
+];
 
 export const ACADEMIC_CYCLE_PERIODS: AcademicCyclePeriod[] = [
   'Annual',
@@ -230,7 +234,11 @@ export const ACADEMIC_CYCLE_PERIODS: AcademicCyclePeriod[] = [
 
 export const CAREER_TYPE_LABELS: Record<CareerType, string> = {
   Undergraduate: 'Grado / pregrado',
+  PreDegree: 'Pregrado',
+  Degree: 'Grado',
   Postgraduate: 'Posgrado',
+  Master: 'Maestría',
+  Diploma: 'Diplomatura',
   Course: 'Curso',
   Other: 'Otro'
 };
@@ -238,5 +246,16 @@ export const CAREER_TYPE_LABELS: Record<CareerType, string> = {
 export const ACADEMIC_PERIOD_LABELS: Record<SubjectPeriod | AcademicCyclePeriod, string> = {
   Annual: 'Anual',
   FirstSemester: 'Primer semestre',
-  SecondSemester: 'Segundo semestre'
+  SecondSemester: 'Segundo semestre',
+  Semester: 'Semestral',
+  FourMonth: 'Cuatrimestral',
+  FirstFourMonth: 'Primer cuatrimestre',
+  SecondFourMonth: 'Segundo cuatrimestre',
+  ThirdFourMonth: 'Tercer cuatrimestre',
+  FourthFourMonth: 'Cuarto cuatrimestre',
+  Monthly: 'Mensual',
+  Bimonthly: 'Bimestral',
+  TwiceMonthly: 'Bimensual',
+  Quarterly: 'Trimestral',
+  Unspecified: 'Sin especificar'
 };

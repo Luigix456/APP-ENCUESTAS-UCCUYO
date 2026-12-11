@@ -124,6 +124,19 @@ export function replaceUserRoles(
   });
 }
 
+export function replaceUserPermissions(
+  userId: string,
+  permissionCodes: string[] | null,
+  { accessToken, onUnauthorized }: IdentityRequestOptions
+): Promise<UserDto> {
+  return apiRequest<UserDto>(`/api/identity/users/${encodeURIComponent(userId)}/permissions`, {
+    method: 'PUT',
+    body: { permissionCodes },
+    token: accessToken,
+    onUnauthorized
+  });
+}
+
 export function getUserCareers(
   userId: string,
   { accessToken, onUnauthorized, signal }: IdentityRequestOptions

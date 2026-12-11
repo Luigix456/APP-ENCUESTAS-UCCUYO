@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { getSurvey, sortSurveyDetail } from '../../api/surveysApi';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { duplicateSurvey, getSurvey, sortSurveyDetail } from '../../api/surveysApi';
 import { useAuth } from '../../auth/AuthProvider';
 import type {
   PublicSurveyQuestionDto,
@@ -34,11 +34,14 @@ type LoadState = 'loading' | 'ready' | 'error';
 
 export function SurveyPreviewPage() {
   const { surveyId } = useParams();
+  const navigate = useNavigate();
   const auth = useAuth();
   const [survey, setSurvey] = useState<SurveyDetailDto | null>(null);
   const [answers, setAnswers] = useState<AnswerState>({});
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [pageError, setPageError] = useState<string | null>(null);
+  const [duplicationError, setDuplicationError] = useState<string | null>(null);
+  const [isDuplicating, setIsDuplicating] = useState(false);
 
   const accessToken = auth.accessToken;
   const canManageTemplates = auth.hasPermission(MANAGE_SURVEY_TEMPLATES_PERMISSION);
@@ -85,6 +88,21 @@ export function SurveyPreviewPage() {
     setAnswers(createPreviewAnswers(previewSections));
   }
 
+  async function handleDuplicate() {
+    if (!surveyId || !accessToken || isDuplicating) return;
+
+    setIsDuplicating(true);
+    setDuplicationError(null);
+    try {
+      const copy = await duplicateSurvey(surveyId, accessToken, auth.logout);
+      navigate(`/app/surveys/${copy.id}/edit`);
+    } catch (error) {
+      setDuplicationError(getFriendlySurveyError(error, 'No fue posible duplicar la encuesta.'));
+    } finally {
+      setIsDuplicating(false);
+    }
+  }
+
   if (loadState === 'loading') {
     return (
       <section className="app-content">
@@ -115,8 +133,15 @@ export function SurveyPreviewPage() {
           <SurveyVersionBadge survey={survey} />
           <SurveyStatusBadge status={survey.status} />
           <ActivityBadge isActive={survey.isActive} />
+          {canManageTemplates ? (
+            <button className="secondary-button" disabled={isDuplicating} onClick={() => void handleDuplicate()} type="button">
+              {isDuplicating ? 'Duplicando…' : 'Duplicar encuesta'}
+            </button>
+          ) : null}
         </div>
       </header>
+
+      {duplicationError ? <p className="submit-error" role="alert">{duplicationError}</p> : null}
 
       <div className="inline-message" role="status">
         Vista previa: las respuestas ingresadas aquí no se guardarán.
@@ -129,7 +154,7 @@ export function SurveyPreviewPage() {
         </div>
         <div>
           <dt>Anonimato</dt>
-          <dd>{survey.isAnonymous ? 'Anónima' : 'Identificada'}</dd>
+          <dd>Respuestas anónimas</dd>
         </div>
       </dl>
 

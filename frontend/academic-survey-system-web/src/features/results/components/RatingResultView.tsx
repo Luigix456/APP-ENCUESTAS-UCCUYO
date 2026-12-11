@@ -1,6 +1,6 @@
 import type { SurveyRatingResultsDto } from '../../../types/results';
 import { formatAverage } from '../resultsUi';
-import { HorizontalBar } from './HorizontalBar';
+import { DonutChart } from './DonutChart';
 
 export function RatingResultView({ rating }: { rating: SurveyRatingResultsDto | null }) {
   if (!rating) {
@@ -33,16 +33,11 @@ export function RatingResultView({ rating }: { rating: SurveyRatingResultsDto | 
         </div>
       </div>
 
-      <div className="result-bars">
-        {rating.distribution.map((item) => (
-          <HorizontalBar
-            count={item.count}
-            key={item.value}
-            label={String(item.value)}
-            percentage={item.percentage}
-          />
-        ))}
-      </div>
+      <DonutChart
+        entries={rating.distribution.map(({ value, count, percentage }) => ({ label: String(value), count, percentage }))}
+        showLegend
+        title="Distribución de valores de la escala"
+      />
     </div>
   );
 }

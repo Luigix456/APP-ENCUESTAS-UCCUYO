@@ -286,6 +286,20 @@ public sealed class IdentityUsersController : ControllerBase
         return ToActionResult(result);
     }
 
+    /// <summary>Configura los permisos académicos específicos de un usuario.</summary>
+    [HttpPut("{userId:guid}/permissions")]
+    [Authorize(Roles = "administrator")]
+    [RequirePermission(AssignRolesPermission)]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReplacePermissions(
+        Guid userId,
+        UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _userManagementService.ReplaceUserPermissionsAsync(userId, request, cancellationToken);
+        return ToActionResult(result);
+    }
+
     /// <summary>
     /// Lista las carreras asignadas a un usuario.
     /// </summary>

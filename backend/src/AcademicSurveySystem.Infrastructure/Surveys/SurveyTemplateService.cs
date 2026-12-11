@@ -165,16 +165,6 @@ public sealed class SurveyTemplateService : ISurveyTemplateService
                 target,
                 DateTimeOffset.UtcNow);
 
-            if (!request.IsAnonymous)
-            {
-                survey.Update(
-                    request.Title!,
-                    request.Description,
-                    target,
-                    isAnonymous: false,
-                    DateTimeOffset.UtcNow);
-            }
-
             _dbContext.Surveys.Add(survey);
             await WriteSurveyAuditAsync(
                 "surveys.survey.created",
@@ -245,7 +235,7 @@ public sealed class SurveyTemplateService : ISurveyTemplateService
         try
         {
             var now = DateTimeOffset.UtcNow;
-            var clone = CloneEditableVersion(source, currentUserId, nextVersionNumber, now);
+            var clone = CloneStructure(source, currentUserId, now, nextVersionNumber);
             _dbContext.Surveys.Add(clone);
             await WriteSurveyAuditAsync(
                 "surveys.survey.version_created",
@@ -1442,24 +1432,76 @@ public sealed class SurveyTemplateService : ISurveyTemplateService
             survey.VersionNumber);
     }
 
-    private static Survey CloneEditableVersion(
+    public async Task<ApplicationResult<SurveyDetailDto>> DuplicateSurveyAsync(
+        Guid surveyId,
+        Guid currentUserId,
+        CancellationToken cancellationToken)
+    {
+        if (currentUserId == Guid.Empty)
+        {
+            return ApplicationResult<SurveyDetailDto>.Validation([
+                new ApplicationError("Survey.CurrentUserRequired", "Current user is required.")
+            ]);
+        }
+
+        var source = await LoadSurveyForReadAsync(surveyId, cancellationToken);
+        if (source is null)
+        {
+            return ApplicationResult<SurveyDetailDto>.NotFound("Survey was not found.");
+        }
+
+        try
+        {
+            var clone = CloneStructure(source, currentUserId, DateTimeOffset.UtcNow);
+            _dbContext.Surveys.Add(clone);
+            await WriteSurveyAuditAsync(
+                "surveys.survey.duplicated",
+                "Survey",
+                clone.Id,
+                $"Duplicó la plantilla {source.Title}.",
+                new { SourceSurveyId = source.Id },
+                cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return ApplicationResult<SurveyDetailDto>.Success(MapDetail(clone));
+        }
+        catch (DomainException exception)
+        {
+            return ApplicationResult<SurveyDetailDto>.Validation([
+                CreateValidationError("Survey.Validation", exception)
+            ]);
+        }
+        catch (DbUpdateException)
+        {
+            return ApplicationResult<SurveyDetailDto>.Failure("The duplicate survey could not be saved.");
+        }
+    }
+
+    private static Survey CloneStructure(
         Survey source,
         Guid currentUserId,
-        int versionNumber,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int? versionNumber = null)
     {
+        const string copySuffix = " (copia)";
+        var title = versionNumber.HasValue
+            ? source.Title
+            : source.Title[..Math.Min(source.Title.Length, 200 - copySuffix.Length)].TrimEnd() + copySuffix;
         var clone = new Survey(
             Guid.NewGuid(),
             currentUserId,
-            source.Title,
+            title,
             source.Description,
             source.Target,
             now);
 
-        clone.SetVersionMetadata(source.VersionGroupId, versionNumber, source.Id);
-        clone.Update(source.Title, source.Description, source.Target, source.IsAnonymous, now);
+        if (versionNumber is int version)
+        {
+            clone.SetVersionMetadata(source.VersionGroupId, version, source.Id);
+        }
 
-        if (!source.IsActive)
+        clone.Update(title, source.Description, source.Target, !versionNumber.HasValue || source.IsAnonymous, now);
+
+        if (versionNumber.HasValue && !source.IsActive)
         {
             clone.Deactivate(now);
         }
@@ -1493,7 +1535,7 @@ public sealed class SurveyTemplateService : ISurveyTemplateService
                     now,
                     sourceQuestion.RatingMin,
                     sourceQuestion.RatingMax,
-                    sourceQuestion.QuestionLineageId);
+                    versionNumber.HasValue ? sourceQuestion.QuestionLineageId : null);
 
                 if (!sourceQuestion.IsActive)
                 {

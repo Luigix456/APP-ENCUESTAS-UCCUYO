@@ -4,6 +4,16 @@ namespace AcademicSurveySystem.Domain.Identity;
 
 public static class IdentityCatalog
 {
+    public static IReadOnlySet<string> CustomizablePermissions { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "surveys.templates.read",
+        "surveys.templates.manage",
+        "surveys.sessions.manage",
+        "results.read_all",
+        "results.read_career",
+        "reports.export"
+    };
+
     public static class RoleIds
     {
         public static readonly Guid AdministratorId =

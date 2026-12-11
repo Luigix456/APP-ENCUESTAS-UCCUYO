@@ -6,6 +6,27 @@ namespace AcademicSurveySystem.UnitTests.Surveys;
 public sealed class SurveyResultsCalculatorTests
 {
     [Fact]
+    public void ImprovementIndicator_CountsEachRespondentOnceForMultipleChoice()
+    {
+        var question = CreateChoiceQuestion(SurveyQuestionType.MultipleChoice);
+        var options = question.Options.ToArray();
+        question = question with
+        {
+            Options = [options[0] with { Text = " regular " }, options[1] with { Value = "INSUFICIENTE" }]
+        };
+        var answer = CreateAnswer(question.Id);
+        var answers = new[] { answer, CreateAnswer(question.Id), CreateAnswer(question.Id) };
+
+        var result = SurveyResultsCalculator.BuildQuestionResult(
+            question, answers, [new(answer.Id, options[0].Id), new(answer.Id, options[1].Id)], []);
+
+        Assert.NotNull(result.ImprovementIndicator);
+        Assert.Equal(33.33m, result.ImprovementIndicator.Percentage);
+        Assert.Equal(30m, result.ImprovementIndicator.Threshold);
+        Assert.True(result.ImprovementIndicator.RequiresAttention);
+    }
+
+    [Fact]
     public void SummaryWithoutResponses_CanRepresentZeroTotals()
     {
         var result = SurveyResultsCalculator.BuildQuestionResults(

@@ -54,6 +54,7 @@ public sealed class User
     public UserStatus Status { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset UpdatedAtUtc { get; private set; }
+    public string[]? CustomPermissionCodes { get; private set; }
     public IReadOnlyCollection<UserRole> UserRoles => _userRoles.AsReadOnly();
     public IReadOnlyCollection<UserCareer> UserCareers => _userCareers.AsReadOnly();
 
@@ -79,6 +80,19 @@ public sealed class User
         EnsureUtc(updatedAtUtc, nameof(updatedAtUtc));
 
         PasswordHash = NormalizeRequiredText(passwordHash, nameof(PasswordHash), 512);
+        UpdatedAtUtc = updatedAtUtc;
+    }
+
+    public void SetCustomPermissions(IEnumerable<string>? codes, DateTimeOffset updatedAtUtc)
+    {
+        EnsureUtc(updatedAtUtc, nameof(updatedAtUtc));
+        var permissions = codes?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        if (permissions?.Any(code => !IdentityCatalog.CustomizablePermissions.Contains(code)) == true)
+        {
+            throw new DomainException("Only academic workflow permissions can be customized.");
+        }
+
+        CustomPermissionCodes = permissions;
         UpdatedAtUtc = updatedAtUtc;
     }
 

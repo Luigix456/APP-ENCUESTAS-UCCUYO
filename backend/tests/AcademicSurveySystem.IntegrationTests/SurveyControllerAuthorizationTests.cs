@@ -88,6 +88,7 @@ public sealed class SurveyControllerAuthorizationTests
     [InlineData(nameof(IdentityUsersController.ReplaceCareers))]
     [InlineData(nameof(SurveysController.Create))]
     [InlineData(nameof(SurveysController.GetOrCreateEditableVersion))]
+    [InlineData(nameof(SurveysController.Duplicate))]
     [InlineData(nameof(SurveysController.Update))]
     [InlineData(nameof(SurveysController.Publish))]
     [InlineData(nameof(SurveysController.Archive))]

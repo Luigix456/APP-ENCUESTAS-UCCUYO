@@ -62,7 +62,6 @@ interface SurveyFormState {
   title: string;
   description: string;
   target: SurveyTarget;
-  isAnonymous: boolean;
 }
 
 interface SectionFormState {
@@ -214,7 +213,7 @@ export function SurveyEditorPage() {
           title: surveyForm.title.trim(),
           description: trimmedOrNull(surveyForm.description),
           target: surveyForm.target,
-          isAnonymous: surveyForm.isAnonymous
+          isAnonymous: true
         },
         accessToken,
         auth.logout
@@ -442,17 +441,7 @@ export function SurveyEditorPage() {
             ))}
           </select>
         </label>
-        <label className="checkbox-field">
-          <input
-            checked={surveyForm.isAnonymous}
-            disabled={!isDraft || activeAction !== null}
-            onChange={(event) =>
-              setSurveyForm((current) => current && { ...current, isAnonymous: event.target.checked })
-            }
-            type="checkbox"
-          />
-          <span>Respuestas anónimas</span>
-        </label>
+        <p className="inline-message">Las respuestas se reciben de forma anónima.</p>
         {isDraft ? (
           <button className="primary-button" disabled={activeAction !== null} type="submit">
             {activeAction === 'save-survey' ? 'Guardando...' : 'Guardar datos generales'}
@@ -1437,7 +1426,6 @@ function createSurveyForm(survey: SurveyDetailDto): SurveyFormState {
     title: survey.title,
     description: survey.description ?? '',
     target: survey.target,
-    isAnonymous: survey.isAnonymous
   };
 }
 

@@ -192,6 +192,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminPasswordResetService, AdminPasswordResetService>();
         services.AddScoped<IAcademicCatalogService, AcademicCatalogService>();
         services.AddScoped<UccuyoAcademicCatalogSeeder>();
+        services.AddScoped<UccuyoSubjectSeeder>();
         services.AddScoped<IAuditActorAccessor, CurrentAuditActorAccessor>();
         services.AddScoped<IAuditActorProvider>(provider =>
             provider.GetRequiredService<IAuditActorAccessor>());

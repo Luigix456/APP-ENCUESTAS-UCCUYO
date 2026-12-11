@@ -69,6 +69,18 @@ export function createSurvey(
   });
 }
 
+export function duplicateSurvey(
+  surveyId: string,
+  accessToken: string,
+  onUnauthorized: UnauthorizedHandler
+): Promise<SurveyDetailDto> {
+  return apiRequest<SurveyDetailDto>(`/api/surveys/${encodeURIComponent(surveyId)}/duplicate`, {
+    method: 'POST',
+    token: accessToken,
+    onUnauthorized
+  });
+}
+
 export function getOrCreateEditableSurveyVersion(
   surveyId: string,
   accessToken: string,

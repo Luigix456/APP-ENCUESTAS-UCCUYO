@@ -22,6 +22,29 @@ public sealed class SurveyTemplateVersioningTests
         new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task DuplicateSurveyAsync_StartsIndependentDraftWithNewQuestionLineage()
+    {
+        using var context = CreateContext();
+        var fixture = SeedSurvey(context, SurveyStatus.Published);
+        var service = new SurveyTemplateService(context);
+
+        var result = await service.DuplicateSurveyAsync(fixture.Survey.Id, Guid.NewGuid(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        var copy = result.Value!;
+        Assert.Equal(copy.Id, copy.VersionGroupId);
+        Assert.Equal(1, copy.VersionNumber);
+        Assert.Null(copy.BasedOnSurveyId);
+        Assert.Equal("Draft", copy.Status);
+        AssertDeepClone(fixture, copy);
+        var questionIds = copy.Sections.SelectMany(section => section.Questions).Select(question => question.Id);
+        var savedQuestions = await context.SurveyQuestions.Where(question => questionIds.Contains(question.Id)).ToArrayAsync();
+        Assert.NotEmpty(savedQuestions);
+        Assert.All(savedQuestions, question => Assert.Equal(question.Id, question.QuestionLineageId));
+        AssertOriginalSurveyWasNotChanged(context, fixture.Survey.Id, SurveyStatus.Published);
+    }
+
+    [Fact]
     public async Task GetOrCreateEditableVersionAsync_WithDraft_ReturnsSameSurvey()
     {
         using var context = CreateContext();

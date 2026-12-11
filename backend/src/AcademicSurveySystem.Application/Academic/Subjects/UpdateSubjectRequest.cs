@@ -27,9 +27,9 @@ public sealed record UpdateSubjectRequest(
         {
             errors.Add(new ApplicationError("Subject.YearRequired", "Year is required."));
         }
-        else if (Year is < 1 or > 10)
+        else if (Year is < 0 or > 10)
         {
-            errors.Add(new ApplicationError("Subject.YearInvalid", "Year must be between 1 and 10."));
+            errors.Add(new ApplicationError("Subject.YearInvalid", "Year must be zero (unspecified) or between 1 and 10."));
         }
 
         if (string.IsNullOrWhiteSpace(Period))

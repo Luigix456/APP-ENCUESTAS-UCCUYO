@@ -148,6 +148,13 @@ export interface SurveyQuestionResultsDto {
   rating: SurveyRatingResultsDto | null;
   matrix: SurveyMatrixResultsDto | null;
   comments: SurveyQuestionCommentDto[];
+  improvementIndicator?: SurveyImprovementIndicatorDto | null;
+}
+
+export interface SurveyImprovementIndicatorDto {
+  percentage: number;
+  threshold: number;
+  requiresAttention: boolean;
 }
 
 export interface SurveyChoiceResultsDto {

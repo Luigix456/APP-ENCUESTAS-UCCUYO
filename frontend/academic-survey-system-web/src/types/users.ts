@@ -22,6 +22,7 @@ export interface UserDto {
   roles: UserRoleDto[];
   createdAtUtc: string;
   updatedAtUtc: string;
+  customPermissionCodes?: string[] | null;
 }
 
 export interface UserCareerDto {

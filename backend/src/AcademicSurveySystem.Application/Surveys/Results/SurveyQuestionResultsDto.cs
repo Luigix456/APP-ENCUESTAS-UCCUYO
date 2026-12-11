@@ -10,7 +10,13 @@ public sealed record SurveyQuestionResultsDto(
     SurveyTextResultsDto? TextValues,
     SurveyRatingResultsDto? Rating,
     SurveyMatrixResultsDto? Matrix,
-    IReadOnlyCollection<SurveyQuestionCommentDto> Comments);
+    IReadOnlyCollection<SurveyQuestionCommentDto> Comments,
+    SurveyImprovementIndicatorDto? ImprovementIndicator = null);
+
+public sealed record SurveyImprovementIndicatorDto(
+    decimal Percentage,
+    decimal Threshold,
+    bool RequiresAttention);
 
 public sealed record SurveyChoiceResultsDto(
     IReadOnlyCollection<SurveyOptionDistributionDto> Options,

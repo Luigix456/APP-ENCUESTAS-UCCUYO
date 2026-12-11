@@ -8,8 +8,7 @@ import {
   getCareer
 } from '../../api/academicCatalogApi';
 import { useAuth } from '../../auth/AuthProvider';
-import { PaginationControls, usePagination } from '../../components/Pagination';
-import type { AcademicCycleDto, AcademicUnitDto, CareerDto, CareerType } from '../../types/academicCatalog';
+import { CAREER_TYPES, type AcademicCycleDto, type AcademicUnitDto, type CareerDto, type CareerType } from '../../types/academicCatalog';
 import { formatAcademicCycle, formatCareerType, getFriendlyCatalogError } from '../academic-catalog/academicCatalogUi';
 import { useAcademicContext } from './AcademicContextProvider';
 
@@ -88,7 +87,6 @@ export function AcademicUnitPage() {
         || career.code.toLowerCase().includes(normalizedSearch))
       .sort((left, right) => left.name.localeCompare(right.name));
   }, [careers, search, typeFilter]);
-  const pagination = usePagination(filteredCareers, 6);
 
   if (!canReadCatalog) {
     return (
@@ -149,17 +147,16 @@ export function AcademicUnitPage() {
             value={typeFilter}
           >
             <option value="">Todos</option>
-            <option value="Undergraduate">Grado</option>
-            <option value="Postgraduate">Posgrado</option>
-            <option value="Course">Curso</option>
-            <option value="Other">Otro</option>
+            {CAREER_TYPES.filter((type) => careers.some((career) => career.type === type)).map((type) => (
+              <option key={type} value={type}>{formatCareerType(type)}</option>
+            ))}
           </select>
         </label>
       </div>
 
-      {pagination.items.length > 0 ? (
+      {filteredCareers.length > 0 ? (
         <div className="career-card-grid">
-          {pagination.items.map((career) => (
+          {filteredCareers.map((career) => (
             <article className="career-entry-card" key={career.id}>
               <div>
                 <h3>{career.name}</h3>
@@ -178,19 +175,6 @@ export function AcademicUnitPage() {
         </div>
       )}
 
-      <PaginationControls
-        firstItem={pagination.firstItem}
-        itemLabel="carreras"
-        lastItem={pagination.lastItem}
-        onPageChange={pagination.setPage}
-        onPageSizeChange={pagination.setPageSize}
-        page={pagination.page}
-        pageSize={pagination.pageSize}
-        pageSizeOptions={[6, 9, 12]}
-        showSummary={false}
-        totalItems={pagination.totalItems}
-        totalPages={pagination.totalPages}
-      />
     </section>
   );
 }
@@ -198,7 +182,8 @@ export function AcademicUnitPage() {
 export function AcademicUnitsPage() {
   const auth = useAuth();
   const [units, setUnits] = useState<AcademicUnitDto[]>([]);
-  const [careerCountsByUnitId, setCareerCountsByUnitId] = useState<Record<string, number>>({});
+  const [careersByUnitId, setCareersByUnitId] = useState<Record<string, CareerDto[]>>({});
+  const [search, setSearch] = useState('');
   const [state, setState] = useState<LoadState>('loading');
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -230,13 +215,13 @@ export function AcademicUnitsPage() {
       })
     ])
       .then(([nextUnits, nextCareers]) => {
-        const nextCounts = nextCareers.reduce<Record<string, number>>((counts, career) => {
-          counts[career.academicUnitId] = (counts[career.academicUnitId] ?? 0) + 1;
-          return counts;
-        }, {});
+        const groupedCareers: Record<string, CareerDto[]> = {};
+        for (const career of [...nextCareers].sort((left, right) => left.name.localeCompare(right.name))) {
+          (groupedCareers[career.academicUnitId] ??= []).push(career);
+        }
 
         setUnits([...nextUnits].sort((left, right) => left.name.localeCompare(right.name)));
-        setCareerCountsByUnitId(nextCounts);
+        setCareersByUnitId(groupedCareers);
         setState('ready');
       })
       .catch((loadError) => {
@@ -247,6 +232,18 @@ export function AcademicUnitsPage() {
 
     return () => controller.abort();
   }, [accessToken, auth.logout, canReadCatalog, reloadKey]);
+
+  const query = search.trim().toLocaleLowerCase('es-AR');
+  const matchingUnits = units.flatMap((unit) => {
+    const careers = careersByUnitId[unit.id] ?? [];
+    if (!query || unit.name.toLocaleLowerCase('es-AR').includes(query)) {
+      return [{ unit, careers }];
+    }
+
+    const matchingCareers = careers.filter((career) =>
+      career.name.toLocaleLowerCase('es-AR').includes(query) || career.code.includes(query));
+    return matchingCareers.length > 0 ? [{ unit, careers: matchingCareers }] : [];
+  });
 
   if (!canReadCatalog) {
     return (
@@ -278,23 +275,43 @@ export function AcademicUnitsPage() {
       <header className="workspace-hero">
         <div>
           <h2>Unidades académicas</h2>
-          <p>Seleccioná una unidad para acceder a sus carreras.</p>
         </div>
+        {units.length > 0 ? (
+          <label className="unit-directory-search">
+            <span>Buscar carrera o unidad</span>
+            <input className="text-input" onChange={(event) => setSearch(event.target.value)} type="search" value={search} />
+          </label>
+        ) : null}
       </header>
 
-      {units.length > 0 ? (
-        <div className="academic-unit-grid">
-          {units.map((unit) => (
-            <Link className="academic-unit-card" key={unit.id} to={`/app/academic/units/${unit.id}`}>
-              <h3>{unit.name}</h3>
-              <strong>{formatActiveCareerCount(careerCountsByUnitId[unit.id] ?? 0)}</strong>
-            </Link>
+      {matchingUnits.length > 0 ? (
+        <div className="unit-directory">
+          {matchingUnits.map(({ unit, careers }) => (
+            <section className="unit-directory__group" key={unit.id} aria-labelledby={`unit-directory-${unit.id}`}>
+              <header className="unit-directory__heading">
+                <h3 id={`unit-directory-${unit.id}`}>
+                  <Link to={`/app/academic/units/${unit.id}`}>{unit.name}</Link>
+                </h3>
+                <span>{formatActiveCareerCount(careers.length)}</span>
+              </header>
+              {careers.length > 0 ? (
+                <ul className="unit-directory__careers">
+                  {careers.map((career) => (
+                    <li key={career.id}>
+                      <Link to={`/app/academic/units/${unit.id}/careers/${career.id}`}>
+                        <span>{career.name}</span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
           ))}
         </div>
       ) : (
         <div className="empty-detail">
-          <h3>No hay unidades académicas activas.</h3>
-          <p>Cuando exista una unidad activa, aparecerá en este listado.</p>
+          <h3>{units.length > 0 ? 'No hay coincidencias con esa búsqueda.' : 'No hay unidades académicas activas.'}</h3>
         </div>
       )}
     </section>
@@ -466,20 +483,32 @@ export function CareerWorkspacePage({ children }: { children?: ReactNode }) {
           <p>Gestioná la actividad académica y las encuestas de esta carrera.</p>
           <span className="status-badge">{formatCareerType(career.type)}</span>
         </div>
-        <label className="workspace-cycle-select">
-          <span>Ciclo lectivo</span>
-          <select
-            className="text-input"
-            onChange={(event) => handleCycleChange(event.target.value)}
-            value={selectedCycle?.id ?? ''}
-          >
-            {cycles.map((cycle) => (
-              <option key={cycle.id} value={cycle.id}>
-                {formatAcademicCycle(cycle)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="workspace-cycle-select">
+          <label htmlFor="career-workspace-cycle">Ciclo lectivo</label>
+          <span className="workspace-cycle-select__field">
+            <svg aria-hidden="true" className="workspace-cycle-select__calendar" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+            </svg>
+            <select
+              id="career-workspace-cycle"
+              className="text-input"
+              disabled={cycles.length === 0}
+              onChange={(event) => handleCycleChange(event.target.value)}
+              value={selectedCycle?.id ?? ''}
+            >
+              {!selectedCycle ? <option value="">Sin ciclo lectivo</option> : null}
+              {cycles.map((cycle) => (
+                <option key={cycle.id} value={cycle.id}>
+                  {formatAcademicCycle(cycle)}
+                </option>
+              ))}
+            </select>
+            <svg aria-hidden="true" className="workspace-cycle-select__chevron" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </div>
       </header>
 
       <CareerLocalNavigation unitId={unit.id} careerId={career.id} cycleId={selectedCycle?.id ?? ''} />

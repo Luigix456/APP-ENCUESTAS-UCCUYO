@@ -54,6 +54,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnName("updated_at_utc")
             .IsRequired();
 
+        builder.Property(user => user.CustomPermissionCodes)
+            .HasColumnName("custom_permission_codes");
+
         builder.HasIndex(user => user.NormalizedEmail)
             .IsUnique();
 

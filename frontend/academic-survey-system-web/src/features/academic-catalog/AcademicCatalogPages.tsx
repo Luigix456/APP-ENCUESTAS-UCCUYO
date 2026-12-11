@@ -69,6 +69,7 @@ import {
   formatCareerType,
   formatDateOnly,
   formatPeriod,
+  formatSubjectYear,
   getFriendlyCatalogError,
   MANAGE_ACADEMIC_CATALOG_PERMISSION,
   nullIfBlank
@@ -604,7 +605,7 @@ export function SubjectsCatalogPage() {
                 <p className="eyebrow">{subject.careerName}</p>
                 <h3>{subject.name}</h3>
                 <p>
-                  {subject.code} · {subject.year}° · {formatPeriod(subject.period)}
+                  {subject.code} · {formatSubjectYear(subject.year)} · {formatPeriod(subject.period)}
                 </p>
               </div>
               <ActivityBadge isActive={subject.isActive} />
@@ -1346,8 +1347,8 @@ function SubjectMutableFields<T extends UpdateSubjectRequest>({
         <input className="text-input" onChange={(event) => onChange({ ...form, name: event.target.value })} required type="text" value={form.name} />
       </label>
       <label>
-        <span>Año</span>
-        <input className="text-input" max={10} min={1} onChange={(event) => onChange({ ...form, year: Number(event.target.value) })} required type="number" value={form.year} />
+        <span>Año de carrera (0 si no está indicado)</span>
+        <input className="text-input" max={10} min={0} onChange={(event) => onChange({ ...form, year: Number(event.target.value) })} required type="number" value={form.year} />
       </label>
       <label>
         <span>Período</span>

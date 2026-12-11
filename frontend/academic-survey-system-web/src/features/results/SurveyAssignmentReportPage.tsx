@@ -18,6 +18,7 @@ import type {
 import type { SurveyReportDto } from '../../types/reports';
 import { DonutChart } from './components/DonutChart';
 import { HorizontalBar } from './components/HorizontalBar';
+import { ImprovementIndicator } from './components/ImprovementIndicator';
 import {
   formatAcademicCycleParts,
   formatAverage,
@@ -287,6 +288,7 @@ function ReportQuestion({ question }: { question: SurveyQuestionResultsDto }) {
         <span>{question.responseCount} respuestas</span>
       </header>
 
+      <ImprovementIndicator indicator={question.improvementIndicator} />
       {renderReportQuestion(question)}
 
       {question.comments.length > 0 ? (
@@ -299,9 +301,8 @@ function ReportQuestion({ question }: { question: SurveyQuestionResultsDto }) {
 function renderReportQuestion(question: SurveyQuestionResultsDto) {
   switch (question.type) {
     case 'SingleChoice':
-      return <ReportSingleChoice choice={question.choice} questionText={question.text} />;
     case 'MultipleChoice':
-      return <ReportChoiceBars choice={question.choice} includeOtherValues />;
+      return <ReportChoiceChart choice={question.choice} questionText={question.text} multiple={question.type === 'MultipleChoice'} />;
     case 'ShortText':
       return <ReportTextValues textValues={question.textValues} title="Respuestas abiertas" />;
     case 'LongText':
@@ -315,12 +316,14 @@ function renderReportQuestion(question: SurveyQuestionResultsDto) {
   }
 }
 
-function ReportSingleChoice({
+function ReportChoiceChart({
   choice,
-  questionText
+  questionText,
+  multiple
 }: {
   choice: SurveyChoiceResultsDto | null;
   questionText: string;
+  multiple: boolean;
 }) {
   if (!choice) {
     return <p>No hay datos de opciones para esta pregunta.</p>;
@@ -345,7 +348,7 @@ function ReportSingleChoice({
 
   return (
     <div className="report-choice-layout">
-      <DonutChart entries={entries} title={`Distribución de respuestas para ${questionText}`} />
+      <DonutChart entries={entries} selections={multiple} title={`Distribución para ${questionText}`} />
       <ReportChoiceBars choice={choice} includeOtherValues />
     </div>
   );
@@ -484,16 +487,11 @@ function ReportRating({ rating }: { rating: SurveyRatingResultsDto | null }) {
         </div>
       </div>
 
-      <div className="result-bars">
-        {rating.distribution.map((item) => (
-          <HorizontalBar
-            count={item.count}
-            key={item.value}
-            label={String(item.value)}
-            percentage={item.percentage}
-          />
-        ))}
-      </div>
+      <DonutChart
+        entries={rating.distribution.map(({ value, count, percentage }) => ({ label: String(value), count, percentage }))}
+        showLegend
+        title="Distribución de valores de la escala"
+      />
     </div>
   );
 }
@@ -515,16 +513,11 @@ function ReportMatrix({ matrix }: { matrix: SurveyMatrixResultsDto | null }) {
             <h4>{row.rowText}</h4>
             <span>{row.totalResponses} respuestas</span>
           </header>
-          <div className="result-bars">
-            {row.options.map((option) => (
-              <HorizontalBar
-                count={option.count}
-                key={option.optionId}
-                label={option.text}
-                percentage={option.percentage}
-              />
-            ))}
-          </div>
+          <DonutChart
+            entries={row.options.map(({ text, count, percentage }) => ({ label: text, count, percentage }))}
+            showLegend
+            title={`Distribución de respuestas para ${row.rowText}`}
+          />
         </section>
       ))}
     </div>

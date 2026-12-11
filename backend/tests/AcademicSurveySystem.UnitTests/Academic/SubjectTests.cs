@@ -40,9 +40,18 @@ public sealed class SubjectTests
     }
 
     [Fact]
-    public void Constructor_RejectsYearLowerThanOne()
+    public void Constructor_RejectsNegativeYear()
     {
-        Assert.Throws<DomainException>(() => CreateSubject(year: 0));
+        Assert.Throws<DomainException>(() => CreateSubject(year: -1));
+    }
+
+    [Fact]
+    public void Constructor_AcceptsUnspecifiedYearAndPeriod()
+    {
+        var subject = CreateSubject(year: 0, period: SubjectPeriod.Unspecified);
+
+        Assert.Equal(0, subject.Year);
+        Assert.Equal(SubjectPeriod.Unspecified, subject.Period);
     }
 
     [Fact]

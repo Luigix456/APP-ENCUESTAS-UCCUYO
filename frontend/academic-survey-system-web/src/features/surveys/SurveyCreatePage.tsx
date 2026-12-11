@@ -16,14 +16,12 @@ interface SurveyCreateFormState {
   title: string;
   description: string;
   target: SurveyTarget;
-  isAnonymous: boolean;
 }
 
 const initialForm: SurveyCreateFormState = {
   title: '',
   description: '',
   target: 'Student',
-  isAnonymous: true
 };
 
 export function SurveyCreatePage() {
@@ -61,7 +59,7 @@ export function SurveyCreatePage() {
           title: form.title.trim(),
           description: trimmedOrNull(form.description),
           target: form.target,
-          isAnonymous: form.isAnonymous
+          isAnonymous: true
         },
         accessToken,
         auth.logout
@@ -132,14 +130,7 @@ export function SurveyCreatePage() {
           </select>
         </label>
 
-        <label className="checkbox-field">
-          <input
-            checked={form.isAnonymous}
-            onChange={(event) => setForm((current) => ({ ...current, isAnonymous: event.target.checked }))}
-            type="checkbox"
-          />
-          <span>Respuestas anónimas</span>
-        </label>
+        <p className="inline-message">Las respuestas se reciben de forma anónima.</p>
 
         {formError ? (
           <p className="submit-error" role="alert">

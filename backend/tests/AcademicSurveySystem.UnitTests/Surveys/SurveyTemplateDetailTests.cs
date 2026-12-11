@@ -384,6 +384,10 @@ public sealed class SurveyTemplateDetailTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<ApplicationResult<SurveyDetailDto>> DuplicateSurveyAsync(
+            Guid surveyId, Guid currentUserId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<ApplicationResult> UpdateSurveyAsync(
             Guid id,
             UpdateSurveyRequest request,

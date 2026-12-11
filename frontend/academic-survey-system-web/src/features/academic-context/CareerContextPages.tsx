@@ -45,7 +45,7 @@ import type {
   CareerParticipationDashboardDto,
   CareerParticipationDashboardItemDto
 } from '../../types/dashboard';
-import { formatAcademicCycle, formatPeriod, getFriendlyCatalogError } from '../academic-catalog/academicCatalogUi';
+import { formatAcademicCycle, formatPeriod, formatSubjectYear, getFriendlyCatalogError } from '../academic-catalog/academicCatalogUi';
 import { useAcademicContext } from './AcademicContextProvider';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -504,6 +504,7 @@ export function ContextSubjectsPage() {
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [yearFilter, setYearFilter] = useState('');
+  const [subjectSearch, setSubjectSearch] = useState('');
   const [createForm, setCreateForm] = useState<CreateSubjectRequest>({
     careerId: '',
     code: '',
@@ -656,6 +657,10 @@ export function ContextSubjectsPage() {
 
   useEffect(() => {
     setYearFilter('');
+    setSubjectSearch('');
+  }, [context.careerId]);
+
+  useEffect(() => {
     setCreateForm({ careerId: context.careerId, code: '', name: '', year: 1, period: 'Annual' });
     setEditingSubject(null);
     setDeletingSubject(null);
@@ -670,9 +675,10 @@ export function ContextSubjectsPage() {
     () => Array.from(new Set(subjects.map((subject) => subject.year))).sort((left, right) => left - right),
     [subjects]
   );
-  const filteredSubjects = yearFilter
-    ? subjects.filter((subject) => subject.year === Number(yearFilter))
-    : subjects;
+  const query = subjectSearch.trim().toLocaleLowerCase('es-AR');
+  const filteredSubjects = subjects.filter((subject) =>
+    (!yearFilter || subject.year === Number(yearFilter))
+    && (!query || subject.name.toLocaleLowerCase('es-AR').includes(query) || subject.code.includes(query)));
   const groupedSubjects = groupSubjectsByYear(filteredSubjects);
   const assignmentsBySubject = useMemo(() => {
     const map = new Map<string, TeacherSubjectAssignmentDto[]>();
@@ -1038,28 +1044,10 @@ export function ContextSubjectsPage() {
   }
 
   return (
-    <section className="app-content academic-page">
-      <ContextHeader eyebrow="Carrera seleccionada" title="Materias" />
-      <div className="surveys-filters">
-        <label>
-          <span>Año de carrera</span>
-          <select className="text-input" onChange={(event) => setYearFilter(event.target.value)} value={yearFilter}>
-            <option value="">Todos</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}° año
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {canManageCatalog ? (
-        <div className="crud-toolbar">
-          <div>
-            <strong>Materias de {context.selectedCareer?.name}</strong>
-            <small>Creá, editá, eliminá o asigná docentes sin salir de la carrera.</small>
-          </div>
+    <section className="app-content academic-page subject-catalog">
+      <header className="subject-catalog__header">
+        <h2>Materias</h2>
+        {canManageCatalog ? (
           <div className="toolbar-actions">
             <button
               className="secondary-button"
@@ -1085,13 +1073,27 @@ export function ContextSubjectsPage() {
               Nueva materia
             </button>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </header>
+
+      <div className="subject-catalog__filters">
+        <label>
+          <span>Buscar materia</span>
+          <input className="text-input" onChange={(event) => setSubjectSearch(event.target.value)} type="search" value={subjectSearch} />
+        </label>
+        <label>
+          <span id="subject-year-filter-label">Año de carrera</span>
+          <select aria-labelledby="subject-year-filter-label" className="text-input" onChange={(event) => setYearFilter(event.target.value)} value={yearFilter}>
+            <option value="">Todos los años</option>
+            {years.map((year) => (
+              <option key={year} value={year}>{formatSubjectYear(year)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {!context.selectedAcademicCycle ? (
-        <div className="inline-message">
-          Seleccioná un ciclo lectivo para consultar la cantidad de alumnos inscriptos.
-        </div>
+        <p className="inline-message">Seleccioná un ciclo lectivo para consultar o cargar matrículas.</p>
       ) : null}
 
       <Modal
@@ -1308,102 +1310,109 @@ export function ContextSubjectsPage() {
         tone="danger"
       />
 
-      {state === 'loading' ? <p>Cargando materias...</p> : null}
-      {state === 'error' ? <p className="submit-error">{error}</p> : null}
+      {state === 'loading' ? <p role="status">Cargando materias...</p> : null}
+      {state === 'error' ? <p className="submit-error" role="alert">{error}</p> : null}
       {state === 'ready' && filteredSubjects.length === 0 ? (
         <div className="empty-detail">
-          <h3>No hay materias para esta carrera</h3>
-          <p>No hay materias activas para los filtros seleccionados.</p>
+          <h3>{subjects.length ? 'No hay materias con esos filtros.' : 'No hay materias activas para esta carrera.'}</h3>
         </div>
       ) : null}
-      <div className="assignment-card-list">
+      <div className="subject-list">
         {groupedSubjects.map(([year, yearSubjects]) => (
-          <section className="structure-card" key={year}>
-            <header>
-              <div>
-                <p className="eyebrow">{year}° año</p>
-                <h3>{yearSubjects.length} materias</h3>
-              </div>
+          <section className="subject-list__group" key={year} aria-labelledby={`subject-year-${year}`}>
+            <header className="subject-list__heading">
+              <h3 id={`subject-year-${year}`}>{formatSubjectYear(year)}</h3>
+              <span>{yearSubjects.length} {yearSubjects.length === 1 ? 'materia' : 'materias'}</span>
             </header>
-            <div className="context-entity-list">
+            <ul className="subject-list__rows">
               {yearSubjects.map((subject) => {
-                const subjectTeacherAssignments = assignmentsBySubject.get(subject.id) ?? [];
+                const assignedTeachers = assignmentsBySubject.get(subject.id) ?? [];
                 const enrollment = enrollmentsBySubject.get(subject.id);
+                const enrollmentLabel = enrollment
+                  ? `${enrollment.enrolledStudentCount} inscriptos`
+                  : 'Sin matrícula';
                 return (
-                  <article className="context-entity-row context-entity-row--stacked" key={subject.id}>
-                    <div className="context-entity-row__top">
-                      <div className="context-entity-row__main">
-                        <strong>{subject.name}</strong>
-                        <small>{subject.code} · {formatPeriod(subject.period)}</small>
+                  <li className="subject-list__row" key={subject.id}>
+                    <div className="subject-list__main">
+                      <h4>{subject.name}</h4>
+                      <p>{formatPeriod(subject.period)} <span>{subject.code}</span></p>
+                    </div>
+                    {canManageCatalog ? (
+                      <div className="subject-list__actions" role="group" aria-label={`Acciones para ${subject.name}`}>
+                        <SubjectIconButton action="teacher" label="Agregar docente" subject={subject.name} onClick={() => openAssignTeacher(subject)} />
+                        <SubjectIconButton action="edit" label="Editar materia" subject={subject.name} onClick={() => openEdit(subject)} />
+                        <SubjectIconButton action="delete" label="Eliminar materia" subject={subject.name} onClick={() => setDeletingSubject(subject)} />
                       </div>
-                      {canManageCatalog ? (
-                        <div className="context-entity-actions" aria-label={`Acciones para ${subject.name}`}>
-                          {context.selectedAcademicCycle ? (
-                            <button className="secondary-button" onClick={() => openEnrollmentModal(subject)} type="button">
-                              {enrollment ? 'Editar matrícula' : 'Cargar matrícula'}
-                            </button>
-                          ) : null}
-                          <button className="secondary-button" onClick={() => openAssignTeacher(subject)} type="button">Agregar docente</button>
-                          <button className="secondary-button" onClick={() => openEdit(subject)} type="button">Editar</button>
-                          <button className="danger-button" onClick={() => setDeletingSubject(subject)} type="button">Eliminar</button>
-                        </div>
+                    ) : null}
+                    <div className="subject-list__meta">
+                      {context.selectedAcademicCycle ? (
+                        canManageCatalog ? (
+                          <button className="subject-list__enrollment" aria-label={`${enrollment ? 'Editar' : 'Cargar'} matrícula de ${subject.name}`}
+                            title={enrollment ? 'Editar matrícula' : 'Cargar matrícula'} onClick={() => openEnrollmentModal(subject)} type="button">
+                            {enrollmentLabel}
+                          </button>
+                        ) : <span>{enrollmentLabel}</span>
                       ) : null}
+                      {assignedTeachers.length > 0 ? (
+                        <details className="subject-list__teachers">
+                          <summary>{assignedTeachers.length} {assignedTeachers.length === 1 ? 'docente' : 'docentes'}</summary>
+                          <ul>
+                            {assignedTeachers.map((assignment) => (
+                              <li key={assignment.id}>
+                                <div>
+                                  <strong>{assignment.teacherFullName}</strong>
+                                  <small>
+                                    {assignment.teachingRole}
+                                    {!context.selectedAcademicCycle
+                                      ? ` · ${assignment.academicCycleYear} · ${formatPeriod(assignment.academicCyclePeriod)}`
+                                      : ''}
+                                  </small>
+                                </div>
+                                {canManageCatalog ? (
+                                  <button aria-label={`Quitar a ${assignment.teacherFullName} de ${subject.name}`}
+                                    className="text-danger-button" onClick={() => setRemovingAssignment(assignment)} type="button">
+                                    Quitar
+                                  </button>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : <span>Sin docentes</span>}
                     </div>
-
-                    <div className="subject-enrollment-summary">
-                      <div>
-                        <span>Cantidad de alumnos inscriptos</span>
-                        {context.selectedAcademicCycle ? (
-                          enrollment ? <strong>{enrollment.enrolledStudentCount}</strong> : <strong>Matrícula no cargada</strong>
-                        ) : (
-                          <strong>Requiere ciclo lectivo</strong>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="subject-teachers">
-                      <div className="subject-teachers__heading">
-                        <strong>Docentes asignados</strong>
-                        <span>{subjectTeacherAssignments.length}</span>
-                      </div>
-                      {subjectTeacherAssignments.length === 0 ? (
-                        <p className="subject-teachers__empty">Todavía no hay docentes asignados{context.selectedAcademicCycle ? ' en este ciclo lectivo' : ''}.</p>
-                      ) : (
-                        <div className="subject-teachers__list">
-                          {subjectTeacherAssignments.map((assignment) => (
-                            <div className="subject-teacher-chip" key={assignment.id}>
-                              <div>
-                                <strong>{assignment.teacherFullName}</strong>
-                                <small>
-                                  {assignment.teachingRole}
-                                  {!context.selectedAcademicCycle
-                                    ? ` · ${assignment.academicCycleYear} · ${formatPeriod(assignment.academicCyclePeriod)}`
-                                    : ''}
-                                </small>
-                              </div>
-                              {canManageCatalog ? (
-                                <button
-                                  aria-label={`Quitar a ${assignment.teacherFullName} de ${subject.name}`}
-                                  className="text-danger-button"
-                                  onClick={() => setRemovingAssignment(assignment)}
-                                  type="button"
-                                >
-                                  Quitar
-                                </button>
-                              ) : null}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </article>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
         ))}
       </div>
     </section>
+  );
+}
+
+const SUBJECT_ACTION_PATHS = {
+  teacher: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18-13v6m-3-3h6M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  edit: 'm15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z',
+  delete: 'M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6'
+};
+
+function SubjectIconButton({ action, label, subject, onClick }: {
+  action: keyof typeof SUBJECT_ACTION_PATHS;
+  label: string;
+  subject: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      aria-label={`${label}: ${subject}`}
+      className={action === 'delete' ? 'subject-icon-button subject-icon-button--danger' : 'subject-icon-button'}
+      onClick={onClick}
+      title={label}
+      type="button"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d={SUBJECT_ACTION_PATHS[action]} /></svg>
+    </button>
   );
 }
 
@@ -1966,7 +1975,7 @@ export function ContextTeachersPage() {
             <span>Materia</span>
             <select className="text-input" disabled={busy || subjects.length === 0} required value={newTeacherAssignment.subjectId} onChange={(event) => setNewTeacherAssignment((current) => ({ ...current, subjectId: event.target.value }))}>
               <option value="">Seleccionar materia...</option>
-              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name} · {subject.year}° año</option>)}
+              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name} · {formatSubjectYear(subject.year)}</option>)}
             </select>
           </label>
           <AssignmentCycleAndRoleFields academicCycles={context.academicCycles} disabled={busy} form={newTeacherAssignment} onChange={setNewTeacherAssignment} />
@@ -2018,7 +2027,7 @@ export function ContextTeachersPage() {
             <span>Materia</span>
             <select autoFocus className="text-input" disabled={busy} required value={assignmentForm.subjectId} onChange={(event) => setAssignmentForm((current) => ({ ...current, subjectId: event.target.value }))}>
               <option value="">Seleccionar materia...</option>
-              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name} · {subject.year}° año</option>)}
+              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name} · {formatSubjectYear(subject.year)}</option>)}
             </select>
           </label>
           <AssignmentCycleAndRoleFields academicCycles={context.academicCycles} disabled={busy} form={assignmentForm} onChange={setAssignmentForm} />
@@ -2107,11 +2116,11 @@ function SubjectEditableFields<T extends { year: number; period: SubjectPeriod }
   return (
     <div className="modal-form-grid">
       <label>
-        <span>Año de carrera</span>
+        <span>Año de carrera (0 si no está indicado)</span>
         <input
           className="text-input"
           disabled={disabled}
-          min={1}
+          min={0}
           max={10}
           required
           type="number"

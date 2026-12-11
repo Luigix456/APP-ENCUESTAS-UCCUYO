@@ -44,6 +44,10 @@ export function formatCareerType(type: CareerType): string {
   return CAREER_TYPE_LABELS[type];
 }
 
+export function formatSubjectYear(year: number): string {
+  return year === 0 ? 'Año sin especificar' : `${year}° año`;
+}
+
 export function formatPeriod(period: SubjectPeriod | AcademicCyclePeriod): string {
   return ACADEMIC_PERIOD_LABELS[period];
 }
@@ -132,7 +136,7 @@ function getValidationMessage(code: string | null): string {
       return 'Ingresá el nombre de la materia.';
     case 'Subject.YearRequired':
     case 'Subject.YearInvalid':
-      return 'Ingresá un año entre 1 y 10.';
+      return 'Ingresá un año entre 1 y 10, o 0 si el plan no lo indica.';
     case 'Subject.PeriodRequired':
     case 'Subject.PeriodInvalid':
       return 'Seleccioná un período válido.';

@@ -12,6 +12,7 @@ import {
   getUserCareers,
   getUsers,
   replaceUserCareers,
+  replaceUserPermissions,
   replaceUserRoles,
   resetUserPassword,
   updateUser
@@ -33,6 +34,14 @@ const ASSIGN_ROLES_PERMISSION = 'identity.users.assign_roles';
 const READ_ROLES_PERMISSION = 'identity.roles.read';
 const READ_CATALOG_PERMISSION = 'academic.catalog.read';
 const MANAGE_CATALOG_PERMISSION = 'academic.catalog.manage';
+const CUSTOM_PERMISSION_LABELS: Record<string, string> = {
+  'surveys.templates.read': 'Consultar plantillas',
+  'surveys.templates.manage': 'Crear y editar encuestas',
+  'surveys.sessions.manage': 'Administrar sesiones QR',
+  'results.read_career': 'Consultar resultados de las carreras asociadas',
+  'results.read_all': 'Consultar resultados de toda la institución',
+  'reports.export': 'Exportar informes a PDF'
+};
 
 interface UserFormState {
   firstName: string;
@@ -396,7 +405,8 @@ export function UserDetailPage() {
   const [careerIds, setCareerIds] = useState<string[]>([]);
   const [password, setPassword] = useState('');
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [editSection, setEditSection] = useState<'profile' | 'roles' | 'careers' | null>(null);
+  const [editSection, setEditSection] = useState<'profile' | 'roles' | 'permissions' | 'careers' | null>(null);
+  const [permissionCodes, setPermissionCodes] = useState<string[] | null>(null);
   const [confirmAction, setConfirmAction] = useState<'status' | 'delete' | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -409,6 +419,15 @@ export function UserDetailPage() {
   const canReadRoles = canReadIdentityRoles(auth.hasPermission);
   const canReadCatalog = auth.hasPermission(READ_CATALOG_PERMISSION) || auth.hasPermission(MANAGE_CATALOG_PERMISSION);
   const isSelf = user?.id === auth.user?.id;
+  const canCustomizePermissions = canAssignRoles && canReadRoles && auth.hasRole('administrator');
+  const inheritedPermissionCodes = [...new Set(
+    roles.filter((role) => user?.roles.some((assignedRole) => assignedRole.id === role.id))
+      .flatMap((role) => role.permissions)
+      .filter((code) => Object.hasOwn(CUSTOM_PERMISSION_LABELS, code))
+  )];
+  const eligiblePermissionOptions = Object.entries(CUSTOM_PERMISSION_LABELS).filter(
+    ([code]) => code !== 'results.read_all' || inheritedPermissionCodes.includes(code)
+  );
 
   useEffect(() => {
     if (!accessToken || !canReadUsers || !userId) {
@@ -531,6 +550,19 @@ export function UserDetailPage() {
     if (succeeded) setEditSection(null);
   }
 
+  async function handleSavePermissions(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !user || !canCustomizePermissions) return;
+
+    const eligibleCodes = new Set(eligiblePermissionOptions.map(([code]) => code));
+    const selectedCodes = permissionCodes?.filter((code) => eligibleCodes.has(code)) ?? null;
+    const succeeded = await runAction(
+      'permissions', 'Permisos actualizados.', 'No fue posible actualizar los permisos.',
+      () => replaceUserPermissions(user.id, selectedCodes, { accessToken, onUnauthorized: auth.logout })
+    );
+    if (succeeded) setEditSection(null);
+  }
+
   async function handlePasswordReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -625,6 +657,19 @@ export function UserDetailPage() {
           <div className="tag-list">{user.roles.length ? user.roles.map((role) => <span className="soft-tag" key={role.id}>{role.name}</span>) : <span className="muted-text">Sin roles asignados</span>}</div>
         </section>
 
+        {canCustomizePermissions ? (
+          <section className="crud-summary-card">
+            <header>
+              <h3>Permisos de encuestas</h3>
+              <button className="secondary-button" onClick={() => {
+                setPermissionCodes(user.customPermissionCodes ?? null);
+                setEditSection('permissions');
+              }} type="button">Editar</button>
+            </header>
+            <p>{user.customPermissionCodes == null ? 'Heredados de los roles' : 'Personalizados para esta cuenta'}</p>
+          </section>
+        ) : null}
+
         <section className="crud-summary-card">
           <header><div><p className="eyebrow">Alcance</p><h3>Carreras asociadas</h3></div><button className="secondary-button" disabled={!canReadCatalog || !canUpdateUsers} onClick={() => setEditSection('careers')} type="button">Editar</button></header>
           <div className="tag-list">{userCareers.length ? userCareers.map((career) => <span className="soft-tag" key={career.careerId}>{career.careerName}</span>) : <span className="muted-text">Sin carreras asociadas</span>}</div>
@@ -650,6 +695,34 @@ export function UserDetailPage() {
 
       <Modal open={editSection === 'roles'} onClose={() => setEditSection(null)} title="Editar roles" description="Los roles determinan qué módulos y acciones puede utilizar esta cuenta.">
         <form className="modal-form" noValidate onSubmit={handleSaveRoles}><RoleSelector disabled={!canAssignRoles || !canReadRoles || activeAction !== null} roles={roles} selectedRoleIds={roleIds} onChange={setRoleIds} /><div className="modal-footer-actions"><button className="secondary-button" onClick={() => setEditSection(null)} type="button">Cancelar</button><button className="primary-button" disabled={!canAssignRoles || activeAction !== null} type="submit">{activeAction === 'roles' ? 'Guardando...' : 'Guardar roles'}</button></div></form>
+      </Modal>
+
+      <Modal open={editSection === 'permissions'} onClose={() => setEditSection(null)} title="Permisos de encuestas" description="Los cambios se reflejan al volver a iniciar sesión.">
+        <form className="modal-form" onSubmit={handleSavePermissions}>
+          <label className="checkbox-field">
+            <input checked={permissionCodes === null} disabled={activeAction !== null} onChange={(event) =>
+              setPermissionCodes(event.target.checked ? null : inheritedPermissionCodes)} type="checkbox" />
+            <span>Usar los permisos de los roles asignados</span>
+          </label>
+          <fieldset className="form-stack" disabled={permissionCodes === null || activeAction !== null}>
+            <legend>Permisos habilitados</legend>
+            {eligiblePermissionOptions.map(([code, label]) => (
+              <label className="checkbox-field" key={code}>
+                <input checked={(permissionCodes ?? inheritedPermissionCodes).includes(code)} onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setPermissionCodes((current) => enabled
+                    ? [...(current ?? []), code]
+                    : (current ?? []).filter((item) => item !== code));
+                }} type="checkbox" />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="modal-footer-actions">
+            <button className="secondary-button" onClick={() => setEditSection(null)} type="button">Cancelar</button>
+            <button className="primary-button" disabled={activeAction !== null} type="submit">Guardar permisos</button>
+          </div>
+        </form>
       </Modal>
 
       <Modal open={editSection === 'careers'} onClose={() => setEditSection(null)} title="Editar carreras asociadas" description="Estas carreras delimitan el alcance de usuarios como Director/a de carrera.">

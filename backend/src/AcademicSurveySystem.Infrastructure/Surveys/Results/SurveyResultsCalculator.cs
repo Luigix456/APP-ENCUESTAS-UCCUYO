@@ -5,6 +5,8 @@ namespace AcademicSurveySystem.Infrastructure.Surveys.Results;
 
 public static class SurveyResultsCalculator
 {
+    private const decimal ImprovementThreshold = 30m;
+
     public sealed record QuestionTemplate(
         Guid Id,
         string Text,
@@ -152,7 +154,11 @@ public static class SurveyResultsCalculator
             null,
             null,
             null,
-            comments);
+            comments,
+            BuildImprovementIndicator(
+                question,
+                selections.Select(selection => (selection.AnswerId, selection.OptionId)),
+                denominator));
     }
 
     private static SurveyQuestionResultsDto BuildTextQuestionResult(
@@ -288,8 +294,43 @@ public static class SurveyResultsCalculator
             null,
             null,
             new SurveyMatrixResultsDto(rows),
-            comments);
+            comments,
+            BuildImprovementIndicator(
+                question,
+                selections.Select(selection => ((selection.AnswerId, selection.RowId), selection.OptionId)),
+                selections.Length));
     }
+
+    private static SurveyImprovementIndicatorDto? BuildImprovementIndicator<T>(
+        QuestionTemplate question,
+        IEnumerable<(T Response, Guid OptionId)> selections,
+        int denominator)
+    {
+        var lowerRatingIds = question.Options
+            .Where(option => IsLowerRating(option.Text) || IsLowerRating(option.Value))
+            .Select(option => option.Id)
+            .ToHashSet();
+
+        if (denominator == 0 || lowerRatingIds.Count == 0)
+        {
+            return null;
+        }
+
+        var count = selections
+            .Where(selection => lowerRatingIds.Contains(selection.OptionId))
+            .Select(selection => selection.Response)
+            .Distinct()
+            .Count();
+
+        return new SurveyImprovementIndicatorDto(
+            CalculatePercentage(count, denominator),
+            ImprovementThreshold,
+            (decimal)count * 100 > ImprovementThreshold * denominator);
+    }
+
+    private static bool IsLowerRating(string label) =>
+        label.Trim().Equals("Regular", StringComparison.OrdinalIgnoreCase)
+        || label.Trim().Equals("Insuficiente", StringComparison.OrdinalIgnoreCase);
 
     private static decimal CalculatePercentage(int numerator, int denominator)
     {
