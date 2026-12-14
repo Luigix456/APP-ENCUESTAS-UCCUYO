@@ -1,25 +1,18 @@
-/* Compact action used by audit filters/details. */
-.compact-button {
-  min-height: 34px;
-  padding: 0.4rem 0.65rem;
-}
-
-/* Extracted from src/styles.css. Keep selectors semantic; avoid Bootstrap-style utility classes. */
-
 .audit-page {
   display: grid;
   gap: 1rem;
+  container-type: inline-size;
 }
 
 .audit-filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(140px, 1fr)) auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.75rem;
   align-items: end;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 1rem;
-  background: #fff;
+  background: var(--color-surface-soft);
 }
 
 .audit-filters label,
@@ -29,35 +22,40 @@
 }
 
 .audit-filter-actions {
-  grid-template-columns: repeat(2, max-content);
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
 }
 
 .audit-table-wrapper {
   overflow-x: auto;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: #fff;
 }
 
 .audit-table {
   width: 100%;
-  min-width: 920px;
+  min-width: 44rem;
   border-collapse: collapse;
 }
 
 .audit-table th,
 .audit-table td {
   border-bottom: 1px solid var(--color-border);
-  padding: 0.8rem;
+  padding: .55rem .7rem;
+  overflow-wrap: anywhere;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .audit-table th {
   color: var(--color-muted);
   font-size: 0.78rem;
   text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--color-surface-soft);
 }
 
 .audit-table tr:last-child td {
@@ -101,56 +99,31 @@
   margin: 0;
 }
 
-@media (max-width: 1100px) {
-  .audit-filters {
-      grid-template-columns: 1fr 1fr;
-    }
-}
-
-@media (max-width: 1100px) {
-  .audit-filter-search,
-    .audit-filter-actions {
-      grid-column: 1 / -1;
-    }
-}
-
-@media (max-width: 640px) {
-  .audit-filters {
-      grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 640px) {
-  .audit-filter-actions {
-      grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-table-wrapper {
       display: none;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card-list {
       display: grid;
       gap: 0.75rem;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card {
       display: grid;
       gap: 0.65rem;
       border: 1px solid var(--color-border);
-      border-radius: 8px;
+      border-radius: var(--radius-md);
       padding: 0.9rem;
       background: #fff;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card header {
       display: flex;
       flex-wrap: wrap;
@@ -160,20 +133,20 @@
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card header span {
       color: var(--color-muted);
       font-weight: 800;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card p {
       margin: 0;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card dl {
       display: grid;
       gap: 0.35rem;
@@ -181,28 +154,36 @@
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card dl div {
       display: flex;
       gap: 0.45rem;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card dt {
       color: var(--color-muted);
       font-weight: 800;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-card dd {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 49rem) {
   .audit-metadata div {
       grid-template-columns: 1fr;
     }
 }
+
+.audit-table tbody tr:nth-child(even) { background: var(--color-surface-soft); }
+.audit-filters label { min-width: 0; font-weight: 700; }
+.audit-table td:first-child { white-space: nowrap; }
+.audit-table td:last-child { width: 1%; }
+.audit-card .secondary-button { justify-self: start; }

@@ -1,0 +1,13 @@
+.academic-unit-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: .65rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+}
+
+@media (max-width: 580px) {
+  .academic-unit-icon { width: 2.75rem; height: 2.75rem; padding: .53rem; }
+}

@@ -857,6 +857,16 @@
   font-size: 1rem;
 }
 
+.workspace-unit-identity,
+.unit-directory__heading h3 a {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+
+.unit-directory__heading { align-items: center; }
+
 .unit-directory__heading h3 a {
   color: var(--color-primary-strong);
   text-decoration: none;
@@ -901,8 +911,7 @@
 }
 
 .unit-directory__careers a svg,
-.workspace-cycle-select svg,
-.subject-icon-button svg {
+.workspace-cycle-select svg {
   width: 1.15rem;
   height: 1.15rem;
   flex-shrink: 0;
@@ -977,33 +986,6 @@
   gap: 0.25rem;
 }
 
-.subject-icon-button {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: 0;
-  background: transparent;
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
-.subject-icon-button:hover {
-  border-color: var(--color-border);
-  background: var(--color-primary-soft);
-}
-
-.subject-icon-button--danger {
-  color: var(--color-danger);
-}
-
-.subject-icon-button--danger:hover {
-  background: var(--color-danger-soft);
-}
-
-.subject-icon-button:focus-visible,
 .subject-list__enrollment:focus-visible,
 .subject-list__teachers summary:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -1097,4 +1079,8 @@
   .subject-list__actions {
     justify-self: end;
   }
+}
+
+@media (max-width: 760px) {
+  .subject-list__actions .icon-control:first-child { --tooltip-start: 0; --tooltip-end: auto; }
 }

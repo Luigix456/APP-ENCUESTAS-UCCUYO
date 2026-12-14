@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getSurveyAssignments } from '../../api/surveyAssignmentsApi';
 import {
   archiveSurvey,
-  createSurvey,
   getOrCreateEditableSurveyVersion,
   getSurveys
 } from '../../api/surveysApi';
 import { useAuth } from '../../auth/AuthProvider';
-import { ConfirmDialog, Modal } from '../../components/ui/Modal';
+import { Icon } from '../../components/ui/Icon';
+import { ConfirmDialog } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/ToastProvider';
 import type { SurveyAssignmentDto } from '../../types/surveyAssignments';
 import type { SurveyFilters, SurveyStatus, SurveySummaryDto, SurveyTarget } from '../../types/surveys';
@@ -21,18 +22,11 @@ import {
   READ_SURVEY_TEMPLATES_PERMISSION,
   PermissionDeniedPanel,
   SurveyStatusBadge,
-  SurveyVersionBadge,
-  trimmedOrNull
+  SurveyVersionBadge
 } from './surveyUi';
 
 type LoadState = 'loading' | 'ready' | 'error';
 type FamilyStatusFilter = SurveyStatus | '';
-
-interface SurveyCreateFormState {
-  title: string;
-  description: string;
-  target: SurveyTarget;
-}
 
 interface SurveyTemplateFamily {
   versionGroupId: string;
@@ -75,12 +69,6 @@ interface FilteredCatalog {
 
 const unassignedCareerId = 'unassigned-templates';
 
-const initialCreateForm: SurveyCreateFormState = {
-  title: '',
-  description: '',
-  target: 'Student',
-};
-
 export function SurveysPage() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -97,10 +85,6 @@ export function SurveysPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [activeActionId, setActiveActionId] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<SurveySummaryDto | null>(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState<SurveyCreateFormState>(initialCreateForm);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
 
   const accessToken = auth.accessToken;
   const canManageTemplates = auth.hasPermission(MANAGE_SURVEY_TEMPLATES_PERMISSION);
@@ -202,40 +186,6 @@ export function SurveysPage() {
     }
   }
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!accessToken) return;
-    if (!createForm.title.trim()) {
-      setCreateError('Ingresá un título para identificar la plantilla.');
-      return;
-    }
-
-    setIsCreating(true);
-    setCreateError(null);
-    try {
-      const created = await createSurvey(
-        {
-          title: createForm.title.trim(),
-          description: trimmedOrNull(createForm.description),
-          target: createForm.target,
-          isAnonymous: true
-        },
-        accessToken,
-        auth.logout
-      );
-      setShowCreateModal(false);
-      setCreateForm(initialCreateForm);
-      toast.success('Plantilla creada', 'Ahora podés agregar secciones y preguntas.');
-      navigate(`/app/surveys/${created.id}/edit`);
-    } catch (error) {
-      const message = getFriendlySurveyError(error, 'No fue posible crear la encuesta.');
-      setCreateError(message);
-      toast.error('No se pudo crear la plantilla', message);
-    } finally {
-      setIsCreating(false);
-    }
-  }
-
   function clearFilters() {
     setSearch('');
     setStatusFilter('');
@@ -271,9 +221,9 @@ export function SurveysPage() {
             Actualizar
           </button>
           {canManageTemplates ? (
-            <button className="primary-button" onClick={() => setShowCreateModal(true)} type="button">
-              + Nueva plantilla
-            </button>
+            <Link className="primary-button" to="/app/surveys/new">
+              <Icon name="add" /> Nueva plantilla
+            </Link>
           ) : null}
         </div>
       </header>
@@ -282,7 +232,7 @@ export function SurveysPage() {
         <div className="survey-template-toolbar__main survey-template-toolbar__main--career">
           <label className="survey-search-input">
             <span className="sr-only">Buscar carrera o plantilla</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
+            <Icon name="search" />
             <input
               className="text-input"
               onChange={(event) => setSearch(event.target.value)}
@@ -311,15 +261,14 @@ export function SurveysPage() {
             title={filtersOpen ? 'Ocultar filtros' : 'Mostrar filtros'}
             type="button"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M7 12h10M10 19h4" /></svg>
+            <Icon name="filter" />
             <span>Filtros</span>
             {advancedFilterCount > 0 ? <strong>{advancedFilterCount}</strong> : null}
           </button>
           {hasFilters ? <button className="link-button" onClick={clearFilters} type="button">Limpiar filtros</button> : null}
         </div>
 
-        {filtersOpen ? (
-          <div className="survey-template-advanced-filters" id="survey-template-advanced-filters">
+        <div className="survey-template-advanced-filters" hidden={!filtersOpen} id="survey-template-advanced-filters">
             <label>
               <span>Audiencia</span>
               <select className="text-input" onChange={(event) => setTargetFilter(event.target.value as SurveyTarget | '')} value={targetFilter}>
@@ -327,8 +276,7 @@ export function SurveysPage() {
                 {SURVEY_TARGETS.map((target) => <option key={target} value={target}>{formatSurveyTarget(target)}</option>)}
               </select>
             </label>
-          </div>
-        ) : null}
+        </div>
 
         <div className="survey-template-count" aria-live="polite">
           <strong>{visibleCareerCount}</strong> {visibleCareerCount === 1 ? 'carrera con plantillas' : 'carreras con plantillas'}
@@ -338,7 +286,7 @@ export function SurveysPage() {
         </div>
       </section>
 
-      {loadState === 'loading' ? <p className="survey-template-loading" aria-live="polite">Cargando plantillas...</p> : null}
+      {loadState === 'loading' ? <LoadingStatus>Cargando plantillas…</LoadingStatus> : null}
       {loadState === 'error' ? (
         <div className="survey-template-empty survey-template-empty--compact" role="alert">
           <h3>No pudimos cargar las plantillas.</h3>
@@ -353,9 +301,9 @@ export function SurveysPage() {
           <h3>No hay plantillas de encuestas todavía.</h3>
           <p>Creá una plantilla para empezar a diseñar encuestas académicas.</p>
           {canManageTemplates ? (
-            <button className="primary-button" onClick={() => setShowCreateModal(true)} type="button">
+            <Link className="primary-button" to="/app/surveys/new">
               Crear primera plantilla
-            </button>
+            </Link>
           ) : null}
         </div>
       ) : null}
@@ -406,25 +354,6 @@ export function SurveysPage() {
         </div>
       ) : null}
 
-      <Modal
-        closeDisabled={isCreating}
-        description="Completá los datos básicos. La plantilla se creará como borrador y luego podrás diseñar sus preguntas."
-        onClose={() => { setShowCreateModal(false); setCreateError(null); }}
-        open={showCreateModal}
-        title="Nueva plantilla de encuesta"
-      >
-        <form className="modal-form" noValidate onSubmit={handleCreate}>
-          <label><span>Título</span><input autoFocus className="text-input" maxLength={200} onChange={(event) => { setCreateForm((current) => ({ ...current, title: event.target.value })); setCreateError(null); }} required type="text" value={createForm.title} /></label>
-          <label><span>Descripción <small>(opcional)</small></span><textarea className="text-area" maxLength={1000} onChange={(event) => setCreateForm((current) => ({ ...current, description: event.target.value }))} rows={4} value={createForm.description} /></label>
-          <label><span>¿Quién responderá?</span><select className="text-input" onChange={(event) => setCreateForm((current) => ({ ...current, target: event.target.value as SurveyTarget }))} value={createForm.target}>{SURVEY_TARGETS.map((target) => <option key={target} value={target}>{formatSurveyTarget(target)}</option>)}</select></label>
-          <p className="inline-message">Las respuestas se reciben de forma anónima.</p>
-          {createError ? <p className="submit-error" role="alert">{createError}</p> : null}
-          <div className="modal-footer-actions">
-            <button className="secondary-button" disabled={isCreating} onClick={() => setShowCreateModal(false)} type="button">Cancelar</button>
-            <button className="primary-button" disabled={isCreating} type="submit">{isCreating ? 'Creando...' : 'Crear y continuar'}</button>
-          </div>
-        </form>
-      </Modal>
 
       <ConfirmDialog
         busy={Boolean(archiveTarget && activeActionId === archiveTarget.id)}
@@ -477,7 +406,7 @@ function SurveyCareerGroupPanel({
           {group.academicUnitName ? <span className="survey-career-group__unit">{group.academicUnitName}</span> : null}
         </span>
         <span className="survey-career-group__count">{formatTemplateCount(group.templates.length)}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+        <Icon name="down" />
       </button>
 
       {expanded ? (
@@ -604,7 +533,7 @@ function SurveyTemplateFamilyCard({
       >
         <span>Ver versiones</span>
         <strong>{template.versions.length}</strong>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+        <Icon name="down" />
       </button>
 
       {expanded ? (

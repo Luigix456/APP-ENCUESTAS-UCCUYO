@@ -13,6 +13,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { PaginationControls, usePagination } from '../../components/Pagination';
 import { ResponseProgress } from '../../components/ResponseProgress';
 import { ConfirmDialog, Modal } from '../../components/ui/Modal';
+import { useDialogFocus } from '../../components/ui/useDialogFocus';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useAcademicContext } from '../academic-context/AcademicContextProvider';
 import { buildPublicSurveyUrl, isLoopbackUrl } from '../../config/publicApp';
@@ -406,6 +407,19 @@ export function SurveySessionsPage({ contextual = false }: { contextual?: boolea
     );
   }
 
+  const closeConfirmation = (
+    <ConfirmDialog
+        busy={activeAction === 'close'}
+        confirmLabel="Cerrar sesión"
+        message="Después de cerrar la sesión, el QR dejará de aceptar nuevas respuestas. Las respuestas ya enviadas se conservarán."
+        onCancel={() => setConfirmCloseOpen(false)}
+        onConfirm={() => { void handleCloseSession().finally(() => setConfirmCloseOpen(false)); }}
+        open={confirmCloseOpen}
+        title="¿Cerrar esta sesión?"
+        tone="danger"
+      />
+  );
+
   return (
     <section className="app-content sessions-page">
       <header className="sessions-header">
@@ -593,6 +607,7 @@ export function SurveySessionsPage({ contextual = false }: { contextual?: boolea
               <div className="session-list-items">
                 {sessionPagination.items.map((session) => (
                   <button
+                    aria-pressed={selectedSession?.id === session.id}
                     className={`session-list-item ${
                       selectedSession?.id === session.id ? 'session-list-item--active' : ''
                     }`}
@@ -711,6 +726,7 @@ export function SurveySessionsPage({ contextual = false }: { contextual?: boolea
 
               {classroomOpen && selectedSession.status === 'Open' && publicSurveyUrl ? (
                 <SurveyClassroomMode
+                  confirmation={closeConfirmation}
                   liveStatus={liveStatus}
                   onClose={() => setClassroomOpen(false)}
                   onCloseSurveySession={() => setConfirmCloseOpen(true)}
@@ -730,16 +746,7 @@ export function SurveySessionsPage({ contextual = false }: { contextual?: boolea
           )}
         </div>
       </div>
-      <ConfirmDialog
-        busy={activeAction === 'close'}
-        confirmLabel="Cerrar sesión"
-        message="Después de cerrar la sesión, el QR dejará de aceptar nuevas respuestas. Las respuestas ya enviadas se conservarán."
-        onCancel={() => setConfirmCloseOpen(false)}
-        onConfirm={() => { void handleCloseSession().finally(() => setConfirmCloseOpen(false)); }}
-        open={confirmCloseOpen}
-        title="¿Cerrar esta sesión?"
-        tone="danger"
-      />
+      {!classroomOpen ? closeConfirmation : null}
     </section>
   );
 }
@@ -884,6 +891,7 @@ function QrPanel({
 }
 
 function SurveyClassroomMode({
+  confirmation,
   liveStatus,
   onClose,
   onCloseSurveySession,
@@ -893,6 +901,7 @@ function SurveyClassroomMode({
   session,
   surveyUrl
 }: {
+  confirmation: React.ReactNode;
   liveStatus: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'unavailable';
   onClose: () => void;
   onCloseSurveySession: () => void;
@@ -903,7 +912,7 @@ function SurveyClassroomMode({
   surveyUrl: string;
 }) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  useDialogFocus(overlayRef, true, onClose);
   const expectedCount = session.expectedRespondentCount;
   const responseCount = session.assignmentResponseCount;
   const hasExpectedCount = typeof expectedCount === 'number' && expectedCount > 0;
@@ -916,48 +925,39 @@ function SurveyClassroomMode({
   const isComplete = hasExpectedCount && remainingCount === 0;
 
   useEffect(() => {
-    closeButtonRef.current?.focus();
-
     const element = overlayRef.current;
     if (element?.requestFullscreen) {
       void element.requestFullscreen().catch(() => undefined);
     }
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
       if (document.fullscreenElement === element) {
         void document.exitFullscreen().catch(() => undefined);
       }
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
       aria-labelledby="classroom-mode-title"
       aria-modal="true"
       className="classroom-mode"
+      data-dialog-scope
       ref={overlayRef}
       role="dialog"
+      tabIndex={-1}
     >
       <div className="classroom-mode__topbar">
         <div>
           <p className="eyebrow">Sistema de Encuestas Académicas</p>
           <h2 id="classroom-mode-title">{session.subjectName}</h2>
         </div>
-        <button className="secondary-button" onClick={onClose} ref={closeButtonRef} type="button">
+        <button className="secondary-button" data-dialog-focus onClick={onClose} type="button">
           Salir del modo aula
         </button>
       </div>
 
-      <main className="classroom-mode__content">
+      <div className="classroom-mode__content">
         <section className="classroom-mode__hero" aria-label="Código QR de la encuesta">
           <div className="classroom-mode__survey">
             <span className="status-badge status-badge--open">Encuesta abierta</span>
@@ -1034,7 +1034,8 @@ function SurveyClassroomMode({
             Cerrar encuesta
           </button>
         </aside>
-      </main>
+      </div>
+      {confirmation}
     </div>
   );
 }

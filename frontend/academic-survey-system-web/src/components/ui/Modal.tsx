@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { Icon, IconButton } from './Icon';
+import { useDialogFocus } from './useDialogFocus';
 
 interface ModalProps {
   open: boolean;
@@ -25,76 +27,7 @@ export function Modal({
   const descriptionId = useId();
   const panelRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.body.style.overflow = 'hidden';
-
-    const focusableSelector = [
-      'button:not([disabled])',
-      'a[href]',
-      'input:not([disabled])',
-      'select:not([disabled])',
-      'textarea:not([disabled])',
-      '[tabindex]:not([tabindex="-1"])'
-    ].join(',');
-
-    const focusTimer = window.setTimeout(() => {
-      const panel = panelRef.current;
-      if (!panel || panel.contains(document.activeElement)) {
-        return;
-      }
-      panel.querySelector<HTMLElement>('[autofocus]')?.focus();
-      if (!panel.contains(document.activeElement)) {
-        panel.querySelector<HTMLElement>(focusableSelector)?.focus();
-      }
-    }, 0);
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !closeDisabled) {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const panel = panelRef.current;
-      if (!panel) {
-        return;
-      }
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector))
-        .filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-      if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-      previouslyFocused?.focus();
-    };
-  }, [closeDisabled, onClose, open]);
+  useDialogFocus(panelRef, open, onClose, closeDisabled);
 
   if (!open) {
     return null;
@@ -115,23 +48,17 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
+        data-dialog-scope
         className={`modal-panel modal-panel--${size}`}
         role="dialog"
+        tabIndex={-1}
       >
         <header className="modal-header">
           <div>
             <h3 id={titleId}>{title}</h3>
             {description ? <p id={descriptionId}>{description}</p> : null}
           </div>
-          <button
-            aria-label="Cerrar ventana"
-            className="modal-close-button"
-            disabled={closeDisabled}
-            onClick={onClose}
-            type="button"
-          >
-            ×
-          </button>
+          <IconButton disabled={closeDisabled} icon="close" label="Cerrar ventana" onClick={onClose} />
         </header>
         <div className="modal-body">{children}</div>
         {footer ? <footer className="modal-footer">{footer}</footer> : null}
@@ -173,7 +100,7 @@ export function ConfirmDialog({
       title={title}
       footer={
         <div className="modal-footer-actions">
-          <button autoFocus className="secondary-button" disabled={busy} onClick={onCancel} type="button">
+          <button data-dialog-focus className="secondary-button" disabled={busy} onClick={onCancel} type="button">
             {cancelLabel}
           </button>
           <button
@@ -188,7 +115,7 @@ export function ConfirmDialog({
       }
     >
       <div className={`confirm-dialog-icon confirm-dialog-icon--${tone}`} aria-hidden="true">
-        {tone === 'danger' ? '!' : '✓'}
+        <Icon name={tone === 'danger' ? 'warning' : 'check'} />
       </div>
     </Modal>
   );

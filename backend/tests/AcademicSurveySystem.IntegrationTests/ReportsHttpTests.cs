@@ -22,6 +22,27 @@ public sealed class ReportsHttpTests
     private const string Audience = "AcademicSurveySystem.Tests";
     private const string SigningKey = "TEST_SIGNING_KEY_WITH_AT_LEAST_32_CHARS";
 
+    [Theory]
+    [InlineData("results.read_career", true, true, HttpStatusCode.OK)]
+    [InlineData("results.read_career", true, false, HttpStatusCode.Forbidden)]
+    [InlineData("results.read_all", false, true, HttpStatusCode.Forbidden)]
+    [InlineData("academic.catalog.read", true, true, HttpStatusCode.Forbidden)]
+    public async Task CareerPdf_RequiresExportAndScopedResultsAccess(
+        string permission, bool canExport, bool withinScope, HttpStatusCode expected)
+    {
+        using var factory = CreateFactory();
+        using var client = CreateAuthenticatedClient(factory, canExport ? [permission, "reports.export"] : [permission]);
+        var careerId = withinScope ? FakeReportData.CareerId : Guid.NewGuid();
+        var response = await client.GetAsync($"/api/reports/careers/{careerId}/pdf?academicCycleId={Guid.NewGuid()}");
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.OK)
+        {
+            AssertCacheNoStore(response);
+            Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        }
+    }
+
     [Fact]
     public async Task Preview_WithoutToken_ReturnsUnauthorized()
     {
@@ -177,6 +198,7 @@ public sealed class ReportsHttpTests
                 {
                     services.RemoveAll<IReportService>();
                     services.AddScoped<IReportService, FakeReportService>();
+                    services.AddScoped<ICareerEvaluationReportService, FakeCareerReportService>();
                     services.RemoveAll<IPdfReportGenerator>();
                     services.AddScoped<IPdfReportGenerator, FakePdfReportGenerator>();
                     services.RemoveAll<IResultsAccessService>();
@@ -223,6 +245,7 @@ public sealed class ReportsHttpTests
 
     private static class FakeReportData
     {
+        public static readonly Guid CareerId = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000c1");
         public static readonly Guid UserId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
         public static readonly Guid AssignmentAId = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a1");
         public static readonly Guid AssignmentBId = Guid.Parse("bbbbbbbb-0000-0000-0000-0000000000b1");
@@ -238,7 +261,7 @@ public sealed class ReportsHttpTests
             Task.FromResult(hasReadAll
                 ? ResultsAccessScope.All()
                 : hasReadCareer
-                    ? ResultsAccessScope.Career([Guid.NewGuid()])
+                    ? ResultsAccessScope.Career([FakeReportData.CareerId])
                     : ResultsAccessScope.Forbidden());
 
         public Task<ResultsAccessDecision> AuthorizeSurveyAssignmentAsync(
@@ -299,8 +322,22 @@ public sealed class ReportsHttpTests
         }
     }
 
+    private sealed class FakeCareerReportService : ICareerEvaluationReportService
+    {
+        public Task<ApplicationResult<CareerEvaluationReportDto>> BuildAsync(
+            Guid careerId, Guid academicCycleId, ResultsAccessScope accessScope, CancellationToken cancellationToken) =>
+            Task.FromResult(ApplicationResult<CareerEvaluationReportDto>.Success(new CareerEvaluationReportDto(
+                new ReportInstitutionDto("Universidad Católica de Cuyo", "Encuestas Académicas", null),
+                "Abogacía", "2026 · Anual", 5, 0, [], [], [])));
+    }
+
     private sealed class FakePdfReportGenerator : IPdfReportGenerator
     {
+        public Task<ApplicationResult<GeneratedReportFileDto>> GenerateCareerEvaluationReportAsync(
+            CareerEvaluationReportDto report, CancellationToken cancellationToken) =>
+            Task.FromResult(ApplicationResult<GeneratedReportFileDto>.Success(new GeneratedReportFileDto(
+                "Resumen_Abogacia.pdf", "application/pdf", "%PDF-1.7 fake"u8.ToArray())));
+
         public Task<ApplicationResult<GeneratedReportFileDto>> GenerateSurveyAssignmentReportAsync(
             SurveyReportDto report,
             CancellationToken cancellationToken)

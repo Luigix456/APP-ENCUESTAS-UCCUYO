@@ -141,3 +141,6 @@
       transition: none;
     }
 }
+
+.assignment-form, .filter-panel { min-width: 0; }
+.assignment-form label, .filter-panel label { min-width: 0; }

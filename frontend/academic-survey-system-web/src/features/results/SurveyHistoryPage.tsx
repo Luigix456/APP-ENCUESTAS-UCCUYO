@@ -1,3 +1,4 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getQuestionHistory, getSurveyHistory } from '../../api/resultsApi';
@@ -141,7 +142,7 @@ export function SurveyHistoryPage() {
         <Link className="secondary-link-button" to="/app/results">Volver a resultados</Link>
       </header>
 
-      {state === 'loading' ? <p aria-live="polite">Cargando evolución...</p> : null}
+      {state === 'loading' ? <LoadingStatus>Cargando evolución…</LoadingStatus> : null}
       {state === 'error' ? <div className="empty-detail" role="alert"><h3>No pudimos cargar la evolución</h3><p>{error}</p></div> : null}
 
       {state === 'ready' && history ? (
@@ -234,7 +235,7 @@ function ParticipationHistoryChart({ points }: { points: SurveyHistoryPointDto[]
 
 function HistoryPointsTable({ points }: { points: SurveyHistoryPointDto[] }) {
   return (
-    <div className="history-table">
+    <div aria-label="Datos exactos de participación por ciclo" className="history-table table-scroll" role="region" tabIndex={0}>
       <table>
         <thead><tr><th>Ciclo</th><th>Versión</th><th>Respuestas</th><th>Participación</th><th>Detalle</th></tr></thead>
         <tbody>

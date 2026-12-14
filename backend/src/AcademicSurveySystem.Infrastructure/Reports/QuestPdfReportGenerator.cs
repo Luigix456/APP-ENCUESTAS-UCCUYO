@@ -50,6 +50,29 @@ public sealed class QuestPdfReportGenerator : IPdfReportGenerator
         }
     }
 
+    public Task<ApplicationResult<GeneratedReportFileDto>> GenerateCareerEvaluationReportAsync(
+        CareerEvaluationReportDto report,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            QuestPDF.Settings.License = LicenseType.Community;
+            var content = new CareerEvaluationReportDocument(report).GeneratePdf();
+            cancellationToken.ThrowIfCancellationRequested();
+            var career = SanitizeFileNamePart(report.CareerName);
+            var cycle = SanitizeFileNamePart(report.AcademicCycleLabel);
+            return Task.FromResult(ApplicationResult<GeneratedReportFileDto>.Success(
+                new GeneratedReportFileDto($"Resumen_{career}_{cycle}.pdf", PdfContentType, content)));
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return Task.FromResult(ApplicationResult<GeneratedReportFileDto>.Failure(
+                "The career PDF report could not be generated."));
+        }
+    }
+
     private static string BuildFileName(SurveyReportDto report)
     {
         var parts = new[]

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Icon } from './ui/Icon';
 
 interface PaginationResult<T> {
   items: T[];
@@ -112,12 +113,13 @@ export function PaginationControls({
       <div className="pagination-pages" aria-live="polite">
         <button
           aria-label="Página anterior"
+          title="Página anterior"
           className="pagination-page-button pagination-page-button--arrow"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
           type="button"
         >
-          «
+          <Icon name="left" />
         </button>
 
         {pageTokens.map((token) => {
@@ -142,12 +144,13 @@ export function PaginationControls({
 
         <button
           aria-label="Página siguiente"
+          title="Página siguiente"
           className="pagination-page-button pagination-page-button--arrow"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           type="button"
         >
-          »
+          <Icon name="right" />
         </button>
       </div>
     </nav>

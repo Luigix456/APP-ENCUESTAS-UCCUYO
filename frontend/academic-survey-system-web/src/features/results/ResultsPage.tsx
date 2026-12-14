@@ -1,3 +1,4 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getResultAssignments } from '../../api/resultsApi';
@@ -209,7 +210,7 @@ export function ResultsPage({ contextual = false }: { contextual?: boolean }) {
         </button>
       </div>
 
-      {loadState === 'loading' ? <p aria-live="polite">Cargando resultados...</p> : null}
+      {loadState === 'loading' ? <LoadingStatus>Cargando resultados…</LoadingStatus> : null}
 
       {loadState === 'error' ? (
         <div className="empty-detail" role="alert">

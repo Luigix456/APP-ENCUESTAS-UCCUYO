@@ -1,8 +1,10 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getAuditEntries } from '../../api/auditApi';
 import { ApiClientError } from '../../api/apiClient';
 import { useAuth } from '../../auth/AuthProvider';
 import { PaginationControls } from '../../components/Pagination';
+import { IconButton } from '../../components/ui/Icon';
 import { Modal } from '../../components/ui/Modal';
 import type { AuditEntriesPageDto, AuditEntryDto } from '../../types/audit';
 import { formatDateTime } from '../surveys/surveyUi';
@@ -129,7 +131,7 @@ export function AuditPage() {
           <input
             className="text-input"
             onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-            placeholder="Usuario o descripción"
+            placeholder="Usuario o texto"
             type="search"
             value={filters.search}
           />
@@ -154,7 +156,7 @@ export function AuditPage() {
           <input
             className="text-input"
             onChange={(event) => setFilters((current) => ({ ...current, action: event.target.value }))}
-            placeholder="Ej: surveys.survey.published"
+            placeholder="Código de acción"
             type="text"
             value={filters.action}
           />
@@ -183,7 +185,7 @@ export function AuditPage() {
         </div>
       </form>
 
-      {state === 'loading' ? <p aria-live="polite">Cargando auditoría...</p> : null}
+      {state === 'loading' ? <LoadingStatus>Cargando auditoría…</LoadingStatus> : null}
 
       {state === 'error' ? (
         <div className="audit-state-card audit-state-card--error" role="alert">
@@ -204,7 +206,7 @@ export function AuditPage() {
 
       {entries.length > 0 ? (
         <>
-          <div className="audit-table-wrapper">
+          <div aria-label="Registros de auditoría" className="audit-table-wrapper table-scroll" role="region" tabIndex={0}>
             <table className="audit-table">
               <thead>
                 <tr>
@@ -225,9 +227,7 @@ export function AuditPage() {
                     <td>{formatAction(entry.action)}</td>
                     <td>{entry.description}</td>
                     <td>
-                      <button className="secondary-button compact-button" onClick={() => setSelectedEntry(entry)} type="button">
-                        Ver detalle
-                      </button>
+                      <IconButton icon="preview" label={"Ver detalle de " + formatAction(entry.action) + " · " + formatDateTime(entry.occurredAtUtc)} onClick={() => setSelectedEntry(entry)} tooltip="Ver detalle" />
                     </td>
                   </tr>
                 ))}
@@ -371,11 +371,26 @@ function formatModule(module: string): string {
   return labels[module] ?? module;
 }
 
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  activated: 'Activación',
+  archived: 'Archivo',
+  blocked: 'Bloqueo',
+  bulk_imported: 'Importación masiva',
+  cancelled: 'Cancelación',
+  closed: 'Cierre',
+  created: 'Alta',
+  deactivated: 'Desactivación',
+  deleted: 'Baja',
+  duplicated: 'Duplicación',
+  exported: 'Exportación',
+  opened: 'Apertura',
+  published: 'Publicación',
+  updated: 'Actualización'
+};
+
 function formatAction(action: string): string {
-  return action
-    .split('.')
-    .slice(-1)[0]
-    .replaceAll('_', ' ');
+  const name = action.split('.').at(-1) ?? action;
+  return AUDIT_ACTION_LABELS[name] ?? name.replaceAll('_', ' ');
 }
 
 function formatMetadataKey(key: string): string {

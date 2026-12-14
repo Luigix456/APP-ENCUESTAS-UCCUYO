@@ -26,6 +26,7 @@
 .sessions-page {
   display: grid;
   gap: 1rem;
+  container: session-page / inline-size;
 }
 
 .sessions-header {
@@ -75,6 +76,8 @@
 .session-detail {
   min-width: 0;
 }
+
+.session-detail { container: session-detail / inline-size; }
 
 .sessions-list {
   display: grid;
@@ -210,11 +213,8 @@
     }
 }
 
-@media (min-width: 680px) {
-  .sessions-workspace {
-      grid-template-columns: minmax(240px, 0.9fr) minmax(0, 1.7fr);
-      align-items: start;
-    }
+@container session-page (min-width: 54rem) {
+  .sessions-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
 }
 
 @media (min-width: 680px) {
@@ -223,18 +223,10 @@
     }
 }
 
-@media (min-width: 680px) {
-  .qr-panel {
-      grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1fr);
-      align-items: center;
-    }
+@container session-detail (min-width: 33rem) {
+  .qr-panel { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); align-items: center; }
 }
 
-@media (max-width: 560px) {
-  .sessions-workspace {
-      grid-template-columns: 1fr;
-    }
-}
 
 .response-progress {
   display: grid;
@@ -581,3 +573,8 @@
       width: min(88vw, 390px);
     }
 }
+
+.qr-panel, .qr-panel__content, .qr-panel label { min-width: 0; }
+.qr-panel__code svg, .classroom-mode__qr svg { max-width: 100%; height: auto; }
+.session-list-item { overflow-wrap: anywhere; }
+.session-list-item--active { border-inline-start-width: 3px; }

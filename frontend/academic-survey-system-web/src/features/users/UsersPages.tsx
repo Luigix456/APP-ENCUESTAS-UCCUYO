@@ -1,3 +1,4 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getCareers } from '../../api/academicCatalogApi';
@@ -18,6 +19,7 @@ import {
   updateUser
 } from '../../api/usersApi';
 import { useAuth } from '../../auth/AuthProvider';
+import { IconButton } from '../../components/ui/Icon';
 import { ConfirmDialog, Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/ToastProvider';
 import type { CareerDto } from '../../types/academicCatalog';
@@ -207,7 +209,7 @@ export function UsersPage() {
         </label>
       </div>
 
-      {state === 'loading' ? <p aria-live="polite">Cargando usuarios...</p> : null}
+      {state === 'loading' ? <LoadingStatus>Cargando usuarios…</LoadingStatus> : null}
 
       {state === 'error' ? (
         <div className="empty-detail" role="alert">
@@ -219,31 +221,33 @@ export function UsersPage() {
       {state === 'ready' && filteredUsers.length === 0 ? (
         <div className="empty-detail">
           <h3>No hay usuarios para mostrar</h3>
-          <p>Ajustá los filtros o creá una nueva cuenta.</p>
+          <p>{canCreateUsers ? "Ajustá los filtros o creá una nueva cuenta." : "Ajustá los filtros para ampliar la búsqueda."}</p>
         </div>
       ) : null}
 
       {state === 'ready' && filteredUsers.length > 0 ? (
         <div className="users-table" role="list">
           {filteredUsers.map((user) => (
-            <Link className="user-row" key={user.id} role="listitem" to={`/app/users/${user.id}`}>
-              <div className="user-row__identity">
-                <div className="avatar-token" aria-hidden="true">
-                  {getInitials(user)}
+            <div key={user.id} role="listitem">
+              <Link className="user-row" to={`/app/users/${user.id}`}>
+                <div className="user-row__identity">
+                  <div className="avatar-token" aria-hidden="true">
+                    {getInitials(user)}
+                  </div>
+                  <div className="user-row__identity-text">
+                    <strong>{formatUserName(user)}</strong>
+                    <span>{user.email}</span>
+                  </div>
                 </div>
-                <div className="user-row__identity-text">
-                  <strong>{formatUserName(user)}</strong>
-                  <span>{user.email}</span>
+                <div className="user-row__roles">
+                  {formatUserRoles(user)}
                 </div>
-              </div>
-              <div className="user-row__roles">
-                {formatUserRoles(user)}
-              </div>
-              <span className={`status-badge ${user.status === 'Active' ? 'status-badge--open' : 'status-badge--closed'}`}>
-                {formatUserStatus(user.status)}
-              </span>
-              <small>{formatDateTime(user.createdAtUtc)}</small>
-            </Link>
+                <span className={`status-badge ${user.status === 'Active' ? 'status-badge--open' : 'status-badge--closed'}`}>
+                  {formatUserStatus(user.status)}
+                </span>
+                <small>{formatDateTime(user.createdAtUtc)}</small>
+              </Link>
+            </div>
           ))}
         </div>
       ) : null}
@@ -356,7 +360,7 @@ export function UserCreatePage() {
         </div>
       </header>
 
-      {state === 'loading' ? <p aria-live="polite">Cargando roles...</p> : null}
+      {state === 'loading' ? <LoadingStatus>Cargando roles…</LoadingStatus> : null}
       {state === 'error' ? <p className="submit-error" role="alert">{error}</p> : null}
 
       <form className="survey-admin-form user-form" noValidate onSubmit={handleSubmit}>
@@ -648,12 +652,12 @@ export function UserDetailPage() {
 
       <div className="user-detail-grid">
         <section className="crud-summary-card">
-          <header><div><p className="eyebrow">Perfil</p><h3>Datos personales</h3></div><button className="secondary-button" disabled={!canUpdateUsers} onClick={() => setEditSection('profile')} type="button">Editar</button></header>
+          <header><div><p className="eyebrow">Perfil</p><h3>Datos personales</h3></div><IconButton disabled={!canUpdateUsers} icon="edit" label="Editar datos personales" onClick={() => setEditSection('profile')} /></header>
           <dl className="summary-list"><div><dt>Nombre</dt><dd>{formatUserName(user)}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div></dl>
         </section>
 
         <section className="crud-summary-card">
-          <header><div><p className="eyebrow">Acceso</p><h3>Roles</h3></div><button className="secondary-button" disabled={!canAssignRoles || !canReadRoles} onClick={() => setEditSection('roles')} type="button">Editar</button></header>
+          <header><div><p className="eyebrow">Acceso</p><h3>Roles</h3></div><IconButton disabled={!canAssignRoles || !canReadRoles} icon="edit" label="Editar roles" onClick={() => setEditSection('roles')} /></header>
           <div className="tag-list">{user.roles.length ? user.roles.map((role) => <span className="soft-tag" key={role.id}>{role.name}</span>) : <span className="muted-text">Sin roles asignados</span>}</div>
         </section>
 
@@ -661,17 +665,17 @@ export function UserDetailPage() {
           <section className="crud-summary-card">
             <header>
               <h3>Permisos de encuestas</h3>
-              <button className="secondary-button" onClick={() => {
+              <IconButton icon="edit" label="Editar permisos de encuestas" onClick={() => {
                 setPermissionCodes(user.customPermissionCodes ?? null);
                 setEditSection('permissions');
-              }} type="button">Editar</button>
+              }} />
             </header>
             <p>{user.customPermissionCodes == null ? 'Heredados de los roles' : 'Personalizados para esta cuenta'}</p>
           </section>
         ) : null}
 
         <section className="crud-summary-card">
-          <header><div><p className="eyebrow">Alcance</p><h3>Carreras asociadas</h3></div><button className="secondary-button" disabled={!canReadCatalog || !canUpdateUsers} onClick={() => setEditSection('careers')} type="button">Editar</button></header>
+          <header><div><p className="eyebrow">Alcance</p><h3>Carreras asociadas</h3></div><IconButton disabled={!canReadCatalog || !canUpdateUsers} icon="edit" label="Editar carreras asociadas" onClick={() => setEditSection('careers')} /></header>
           <div className="tag-list">{userCareers.length ? userCareers.map((career) => <span className="soft-tag" key={career.careerId}>{career.careerName}</span>) : <span className="muted-text">Sin carreras asociadas</span>}</div>
         </section>
 

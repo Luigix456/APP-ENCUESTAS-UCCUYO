@@ -11,6 +11,8 @@
   font-weight: 900;
 }
 
-.confirm-dialog-icon--primary { color: var(--color-primary); background: #eaf2ed; }
+.confirm-dialog-icon--primary { color: var(--color-primary); background: var(--color-primary-soft); }
 
-.confirm-dialog-icon--danger { color: #8b2533; background: #f8e9ed; }
+.confirm-dialog-icon--danger { color: var(--color-danger-strong); background: var(--color-danger-soft); }
+
+.confirm-dialog-icon .ui-icon { width: 1.5rem; height: 1.5rem; }

@@ -1,3 +1,4 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAcademicUnits, getCareers, getTeachers } from '../../api/academicCatalogApi';
@@ -6,8 +7,10 @@ import { getSurveyAssignments } from '../../api/surveyAssignmentsApi';
 import { getSurveySessions } from '../../api/surveySessionsApi';
 import { getSurveys } from '../../api/surveysApi';
 import { getUsers } from '../../api/usersApi';
+import { Icon } from '../../components/ui/Icon';
 import { useAuth } from '../../auth/AuthProvider';
 import type { AcademicUnitDto, CareerDto } from '../../types/academicCatalog';
+import { AcademicUnitIcon } from '../academic-catalog/AcademicUnitIcon';
 import { useAcademicContext } from '../academic-context/AcademicContextProvider';
 import { formatAcademicCycle, formatCareerType } from '../academic-catalog/academicCatalogUi';
 
@@ -18,7 +21,6 @@ interface DashboardMetric {
   label: string;
   value: number;
   helper: string;
-  to: string;
 }
 
 export function DashboardPage() {
@@ -36,7 +38,6 @@ export function DashboardPage() {
   const permissions = useMemo(
     () => ({
       surveysRead: auth.hasPermission('surveys.templates.read') || auth.hasPermission('surveys.templates.manage'),
-      surveysManage: auth.hasPermission('surveys.templates.manage'),
       surveyAssignmentsRead: auth.hasPermission('surveys.templates.read') || auth.hasPermission('surveys.templates.manage'),
       sessions: auth.hasPermission('surveys.sessions.manage'),
       results: auth.hasPermission('results.read_all') || auth.hasPermission('results.read_career'),
@@ -68,8 +69,7 @@ export function DashboardPage() {
             key: 'surveys',
             label: 'Plantillas',
             value: surveys.length,
-            helper: `${surveys.filter((survey) => survey.status === 'Published').length} publicadas`,
-            to: '/app/surveys'
+            helper: formatCount(surveys.filter((survey) => survey.status === 'Published').length, 'publicada', 'publicadas')
           });
         }
 
@@ -83,8 +83,7 @@ export function DashboardPage() {
             key: 'assignments',
             label: 'Encuestas asignadas',
             value: assignments.length,
-            helper: `${assignments.filter((assignment) => assignment.isActive).length} activas`,
-            to: '/app/context/surveys'
+            helper: formatCount(assignments.filter((assignment) => assignment.isActive).length, 'activa', 'activas')
           });
         }
 
@@ -104,8 +103,7 @@ export function DashboardPage() {
             key: 'sessions',
             label: 'Sesiones',
             value: sessions.length,
-            helper: `${sessions.filter((session) => session.status === 'Open').length} abiertas`,
-            to: hasContext ? '/app/context/sessions' : '/app/sessions'
+            helper: formatCount(sessions.filter((session) => session.status === 'Open').length, 'abierta', 'abiertas')
           });
         }
 
@@ -121,8 +119,7 @@ export function DashboardPage() {
             key: 'responses',
             label: 'Respuestas',
             value: totalResponses,
-            helper: `${resultAssignments.length} evaluaciones con resultados`,
-            to: '/app/context/results'
+            helper: formatCount(resultAssignments.length, 'evaluación con resultados', 'evaluaciones con resultados')
           });
         }
 
@@ -137,10 +134,9 @@ export function DashboardPage() {
           if (permissions.catalogManage) {
             nextMetrics.push({
               key: 'catalog',
-              label: 'Estructura académica',
+              label: 'Carreras activas',
               value: careers.length,
-              helper: `${units.length} unidades · ${teachers.length} docentes`,
-              to: '/app/academic'
+              helper: formatCount(units.length, 'unidad', 'unidades') + ' · ' + formatCount(teachers.length, 'docente', 'docentes')
             });
           }
         } else {
@@ -159,8 +155,7 @@ export function DashboardPage() {
             key: 'users',
             label: 'Usuarios',
             value: users.length,
-            helper: `${users.filter((user) => user.status === 'Active').length} activos`,
-            to: '/app/users'
+            helper: formatCount(users.filter((user) => user.status === 'Active').length, 'activo', 'activos')
           });
         }
 
@@ -192,192 +187,143 @@ export function DashboardPage() {
     return grouped;
   }, [academicUnits, allCareers]);
 
-  const quickLinks = [
-    permissions.surveysRead
-      ? { to: '/app/surveys', label: permissions.surveysManage ? 'Administrar plantillas' : 'Consultar plantillas' }
-      : null,
-    permissions.surveysManage && hasContext ? { to: '/app/context/surveys/new', label: 'Nueva asignación' } : null,
-    permissions.sessions
-      ? { to: hasContext ? '/app/context/sessions' : '/app/sessions', label: 'Gestionar sesiones' }
-      : null,
-    permissions.results && hasContext ? { to: '/app/context/results', label: 'Consultar resultados' } : null,
-    permissions.users ? { to: '/app/users', label: 'Administrar usuarios' } : null
-  ].filter((link): link is { to: string; label: string } => link !== null);
-
-  const gettingStartedSteps = useMemo(() => {
-    const steps: string[] = [];
-
-    if (permissions.sessions) {
-      steps.push('Abrí Sesiones desde Operación para ver o crear sesiones sin necesidad de configurar primero un contexto.');
-    }
-
-    if (permissions.catalogRead) {
-      steps.push('Para trabajar sobre una carrera concreta, elegí unidad académica, carrera y ciclo lectivo.');
-    }
-
-    if (permissions.results) {
-      steps.push('Ingresá a Resultados para consultar las evaluaciones disponibles para tu perfil.');
-    } else if (permissions.surveysRead) {
-      steps.push('Podés consultar las encuestas asignadas y las plantillas habilitadas para tu perfil.');
-    }
-
-    return steps;
-  }, [permissions]);
-
-  const dashboardIntro = 'Seleccioná una unidad académica para ver sus carreras y comenzar a trabajar.';
-
-  function handleCareerClick(unitId: string, careerId: string) {
-    academicContext.selectCareerContext(unitId, careerId);
-  }
-
-  function toggleUnit(unitId: string) {
-    setExpandedUnitId((current) => (current === unitId ? null : unitId));
-  }
-
+  const selectedCareer = academicContext.selectedCareer;
+  const selectedCycle = academicContext.selectedAcademicCycle;
+  const showDirectory = permissions.catalogRead && (state !== 'ready' || academicUnits.length > 0);
 
   return (
     <section className="app-content dashboard-page">
       <header className="dashboard-hero">
-        <div>
-          <p className="eyebrow">Inicio</p>
+        <div className="dashboard-hero__intro">
           <h2>{auth.user?.firstName ? `Hola, ${auth.user.firstName}` : 'Sistema de Encuestas Académicas'}</h2>
-          <p>{dashboardIntro}</p>
+          <p>{permissions.catalogRead
+            ? 'Consultá el resumen de actividad y elegí una carrera para continuar.'
+            : 'Consultá la actividad disponible para tu perfil.'}</p>
         </div>
-        <div className="dashboard-hero__institution">
-          <span>UCCuyo</span>
-          <small>Gestión académica</small>
-        </div>
+
+        {selectedCareer ? (
+          <dl className="dashboard-context">
+            <dt>Carrera seleccionada</dt>
+            <dd>{selectedCareer.name}</dd>
+            {selectedCycle ? <dd className="dashboard-context__cycle">{formatAcademicCycle(selectedCycle)}</dd> : null}
+          </dl>
+        ) : null}
       </header>
 
-      {permissions.catalogRead ? (
-        <section className="academic-directory" aria-label="Estructura académica">
-          <div className="section-heading-row">
-            <div>
-              <p className="eyebrow">Estructura académica</p>
-              <p>Seleccioná una unidad académica para ver sus carreras y comenzar a trabajar.</p>
-            </div>
-          </div>
-
-          {state === 'loading' && academicUnits.length === 0 ? <p aria-live="polite">Cargando estructura académica...</p> : null}
-
-          <div className="home-academic-structure">
-            {academicUnits.map((unit) => {
-              const careers = careersByUnit.get(unit.id) ?? [];
-              const isExpanded = expandedUnitId === unit.id;
-              const contentId = 'academic-unit-careers-' + unit.id;
-
-              return (
-                <article className={['academic-unit-accordion', isExpanded ? 'academic-unit-accordion--open' : ''].filter(Boolean).join(' ')} key={unit.id}>
-                  <button
-                    aria-controls={contentId}
-                    aria-expanded={isExpanded}
-                    className="academic-unit-accordion__trigger"
-                    onClick={() => toggleUnit(unit.id)}
-                    type="button"
-                  >
-                    <span className="academic-unit-accordion__identity">
-                      <span className="academic-unit-mark" aria-hidden="true">UA</span>
-                      <span>
-                        <span className="academic-unit-accordion__name">{unit.name}</span>
-                        <span className="academic-unit-accordion__count">{formatCareerCount(careers.length)}</span>
-                      </span>
-                    </span>
-                    <span className="academic-unit-accordion__chevron" aria-hidden="true">{isExpanded ? '▲' : '▼'}</span>
-                  </button>
-
-                  {isExpanded ? (
-                    <div className="academic-unit-accordion__content" id={contentId}>
-                      {careers.length > 0 ? (
-                        <div className="academic-unit-accordion__careers">
-                          {careers.map((career) => (
-                            <Link
-                              className={['career-quick-link', academicContext.careerId === career.id ? 'career-quick-link--selected' : ''].filter(Boolean).join(' ')}
-                              key={career.id}
-                              onClick={() => handleCareerClick(unit.id, career.id)}
-                              to={'/app/academic/units/' + unit.id + '/careers/' + career.id}
-                            >
-                              <span>
-                                <span className="career-quick-link__name">{career.name}</span>
-                                <span className="career-quick-link__type">{formatCareerType(career.type)}</span>
-                              </span>
-                              <span className="career-quick-link__arrow" aria-hidden="true">→</span>
-                            </Link>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="empty-inline">Esta unidad académica todavía no tiene carreras activas.</p>
-                      )}
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="getting-started-panel" aria-label="Guía rápida">
-        <div>
-          <p className="eyebrow">Guía rápida</p>
-          <h3>Cómo empezar</h3>
-          <ol>
-            {gettingStartedSteps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-        </div>
-        <div className="current-context-card">
-          <span>Contexto actual</span>
-          <strong>{academicContext.selectedCareer?.name ?? 'Sin carrera seleccionada'}</strong>
-          <small>
-            {academicContext.selectedAcademicUnit?.name ?? 'Elegí una unidad académica'}
-            {academicContext.selectedAcademicCycle ? ` · ${formatAcademicCycle(academicContext.selectedAcademicCycle)}` : ''}
-          </small>
-        </div>
-      </section>
-
-      {state === 'loading' ? <p aria-live="polite">Cargando información...</p> : null}
+      {state === 'loading' ? <LoadingStatus>Cargando información…</LoadingStatus> : null}
       {state === 'error' ? <p className="submit-error" role="alert">{error}</p> : null}
 
       {state === 'ready' && metrics.length > 0 ? (
-        <section aria-labelledby="dashboard-summary-title">
-          <div className="section-heading-row">
-            <div>
-              <p className="eyebrow">Resumen</p>
-              <h3 id="dashboard-summary-title">Información disponible</h3>
-            </div>
+        <section aria-labelledby="dashboard-summary-title" className="dashboard-summary">
+          <div className="dashboard-section-heading">
+            <h3 id="dashboard-summary-title">Resumen de actividad</h3>
+            {hasContext && (permissions.surveyAssignmentsRead || permissions.results || permissions.sessions) ? (
+              <p>Las asignaciones, sesiones y respuestas se filtran por la carrera y el ciclo seleccionados, según tus permisos.</p>
+            ) : null}
           </div>
-          <div className="dashboard-metrics" role="list">
+          <dl className="dashboard-metrics">
             {metrics.map((metric) => (
-              <Link className="dashboard-metric-card" key={metric.key} role="listitem" to={metric.to}>
-                <span>{metric.label}</span>
-                <strong>{metric.value}</strong>
-                <small>{metric.helper}</small>
-              </Link>
+              <div className="dashboard-metric" key={metric.key}>
+                <dt>{metric.label}</dt>
+                <dd className="dashboard-metric__value">{metric.value.toLocaleString('es-AR')}</dd>
+                <dd className="dashboard-metric__detail">{metric.helper}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
         </section>
       ) : null}
 
-      {state === 'ready' && metrics.length === 0 ? (
+      {showDirectory ? (
+        <section className="dashboard-directory" aria-labelledby="dashboard-directory-title">
+          <header className="dashboard-section-heading dashboard-directory__heading">
+            <div>
+              <h3 id="dashboard-directory-title">Explorar carreras</h3>
+              <p>Abrí una unidad académica para ver sus carreras.</p>
+            </div>
+            {academicUnits.length > 0 ? (
+              <span className="dashboard-directory__count">
+                {formatCount(academicUnits.length, 'unidad', 'unidades')}
+              </span>
+            ) : null}
+          </header>
+
+          {academicUnits.length > 0 ? (
+            <div className="dashboard-directory__list">
+              {academicUnits.map((unit) => {
+                const careers = careersByUnit.get(unit.id) ?? [];
+                const isExpanded = expandedUnitId === unit.id;
+                const contentId = `dashboard-unit-${unit.id}`;
+
+                return (
+                  <article className="dashboard-unit" key={unit.id}>
+                    <h4>
+                      <button
+                        aria-controls={contentId}
+                        aria-expanded={isExpanded}
+                        className="dashboard-unit__trigger"
+                        onClick={() => setExpandedUnitId((current) => current === unit.id ? null : unit.id)}
+                        type="button"
+                      >
+                        <span className="dashboard-unit__name">
+                          <AcademicUnitIcon unit={unit} />
+                          <span>{unit.name}</span>
+                        </span>
+                        <span className="dashboard-unit__count">{formatCount(careers.length, 'carrera', 'carreras')}</span>
+                        <Icon className="dashboard-unit__chevron" name="down" />
+                      </button>
+                    </h4>
+
+                    <div className="dashboard-unit__content" hidden={!isExpanded} id={contentId}>
+                      {isExpanded && (careers.length > 0 ? (
+                        <ul className="dashboard-careers">
+                          {careers.map((career) => (
+                            <li key={career.id}>
+                              <Link
+                                className="dashboard-career"
+                                onClick={() => academicContext.selectCareerContext(unit.id, career.id)}
+                                to={`/app/academic/units/${unit.id}/careers/${career.id}`}
+                              >
+                                <span>
+                                  <strong>{career.name}</strong>
+                                  <small>
+                                    {formatCareerType(career.type)}
+                                    {academicContext.careerId === career.id ? ' · Seleccionada' : ''}
+                                  </small>
+                                </span>
+                                <Icon name="forward" />
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="dashboard-unit__empty">Esta unidad todavía no tiene carreras activas.</p>
+                      ))}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {state === 'ready' && permissions.catalogRead && academicUnits.length === 0 ? (
         <div className="empty-detail">
-          <h3>No hay módulos disponibles para tu perfil</h3>
-          <p>Solicitá permisos de acceso a la administración del sistema.</p>
+          <h3>No hay unidades académicas activas</h3>
+          <p>Las carreras se mostrarán cuando estén asociadas a una unidad activa.</p>
         </div>
       ) : null}
 
-      {quickLinks.length > 0 ? (
-        <section aria-labelledby="quick-links-title">
-          <div className="section-heading-row"><h3 id="quick-links-title">Accesos rápidos</h3></div>
-          <nav className="quick-link-grid" aria-label="Accesos rápidos">
-            {quickLinks.map((link) => (
-              <Link className="catalog-home-card" key={link.to} to={link.to}><h3>{link.label}</h3></Link>
-            ))}
-          </nav>
-        </section>
+      {state === 'ready' && !permissions.catalogRead && metrics.length === 0 ? (
+        <div className="empty-detail">
+          <h3>No hay actividad para mostrar</h3>
+          <p>El resumen depende de los permisos de tu cuenta.</p>
+        </div>
       ) : null}
     </section>
   );
 }
 
-function formatCareerCount(count: number): string {
-  return count === 1 ? '1 carrera' : count + ' carreras';
+function formatCount(count: number, singular: string, plural: string): string {
+  return count.toLocaleString('es-AR') + ' ' + (count === 1 ? singular : plural);
 }

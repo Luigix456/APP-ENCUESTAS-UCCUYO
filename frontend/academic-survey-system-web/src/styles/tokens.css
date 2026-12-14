@@ -44,5 +44,10 @@
   --radius-md: 13px;
   --radius-lg: 18px;
 
+  --control-height: 2.75rem;
+  --layout-gap: clamp(.75rem, 2vw, 1.5rem);
+  --sidebar-width: clamp(15rem, 22vw, 19rem);
+  --focus-ring: var(--color-primary);
+
   --content-max-width: 1440px;
 }

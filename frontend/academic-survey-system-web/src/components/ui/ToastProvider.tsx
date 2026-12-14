@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Icon, IconButton } from './Icon';
 
 type ToastType = 'success' | 'error' | 'info';
 
@@ -52,19 +53,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" aria-relevant="additions" className="toast-region">
+      <div className="toast-region">
         {toasts.map((toast) => (
           <article className={`toast toast--${toast.type}`} key={toast.id} role={toast.type === 'error' ? 'alert' : 'status'}>
             <div className="toast__icon" aria-hidden="true">
-              {toast.type === 'success' ? '✓' : toast.type === 'error' ? '!' : 'i'}
+              <Icon name={toast.type === 'success' ? 'check' : toast.type === 'error' ? 'warning' : 'info'} />
             </div>
             <div className="toast__content">
               <strong>{toast.title}</strong>
               {toast.message ? <p>{toast.message}</p> : null}
             </div>
-            <button aria-label="Cerrar mensaje" className="toast__close" onClick={() => dismiss(toast.id)} type="button">
-              ×
-            </button>
+            <IconButton className="toast__close" icon="close" label="Cerrar mensaje" onClick={() => dismiss(toast.id)} />
           </article>
         ))}
       </div>

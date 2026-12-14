@@ -17,8 +17,17 @@
 .session-summary,
 .qr-panel,
 .empty-detail {
-  border: 1px solid #dedbd2;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 1rem;
-  background: #ffffff;
+  background: var(--color-surface);
 }
+
+.empty-detail:not(.app-content) {
+  display: grid;
+  justify-items: start;
+  gap: .4rem;
+  background: var(--color-surface-soft);
+}
+
+.empty-detail[role="alert"] { border-inline-start: 3px solid var(--color-danger); }

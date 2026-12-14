@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   activateAcademicUnit,
   activateAcademicCycle,
@@ -63,6 +64,7 @@ import {
 import { ConfirmDialog, Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/ToastProvider';
 import { ActivityBadge } from '../surveys/surveyUi';
+import { CreateTeacherFields, emptyTeacherForm, normalizeNewTeacher, validateNewTeacher } from './CreateTeacherFields';
 import {
   AcademicCatalogPermissionPanel,
   formatAcademicCycle,
@@ -650,12 +652,12 @@ export function AcademicCyclesCatalogPage() {
   const canManageCatalog = auth.hasPermission(MANAGE_ACADEMIC_CATALOG_PERMISSION);
   const [page, setPage] = useState<BasePageState>(basePageState);
   const [cycles, setCycles] = useState<AcademicCycleDto[]>([]);
-  const [createForm, setCreateForm] = useState<CreateAcademicCycleRequest>({
-    year: new Date().getFullYear(),
-    period: 'Annual',
-    startDate: '',
-    endDate: ''
-  });
+  const [createForm, setCreateForm] = useState(newAcademicCycleForm);
+  const [createIssue, setCreateIssue] = useState<AcademicCycleFormIssue | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const createLock = useRef(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const createErrorId = useId();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<UpdateAcademicCycleRequest>({
     period: 'Annual',
@@ -663,6 +665,13 @@ export function AcademicCyclesCatalogPage() {
     endDate: ''
   });
   const [showCreateModal, setShowCreateModal] = useState(false);
+
+  const closeCreateModal = useCallback(() => {
+    if (createLock.current) return;
+    setShowCreateModal(false);
+    requestAnimationFrame(() => createButton.current?.focus());
+  }, []);
+
 
   useEffect(() => {
     if (!runtime || !canManageCatalog) {
@@ -706,19 +715,46 @@ export function AcademicCyclesCatalogPage() {
     }
   }
 
+  function changeCreateForm(form: AcademicCycleFormState) {
+    setCreateForm(form);
+    setCreateIssue(null);
+  }
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!runtime || createLock.current) return;
 
-    if (!runtime || !validateDateRange(createForm.startDate, createForm.endDate, setPage)) {
+    const issue = validateNewAcademicCycle(createForm);
+    if (issue) {
+      setCreateIssue(issue);
+      const field = issue.field && event.currentTarget.elements.namedItem(issue.field);
+      if (field instanceof HTMLElement) field.focus();
       return;
     }
 
-    const succeeded = await runPageAction(setPage, 'Ciclo lectivo creado.', 'No fue posible crear el ciclo lectivo.', async () => {
-      await createAcademicCycle(createForm, runtime);
-      setCreateForm({ year: new Date().getFullYear(), period: 'Annual', startDate: '', endDate: '' });
+    createLock.current = true;
+    setIsCreating(true);
+    setCreateIssue(null);
+    setPage((current) => ({ ...current, actionError: null, successMessage: null }));
+
+    try {
+      await createAcademicCycle({ ...createForm, year: Number(createForm.year) }, runtime);
+    } catch (error) {
+      setCreateIssue({ message: getFriendlyCatalogError(error, 'No fue posible crear el ciclo lectivo. Intentá nuevamente.') });
+      createLock.current = false;
+      setIsCreating(false);
+      return;
+    }
+
+    setShowCreateModal(false);
+    setPage((current) => ({ ...current, successMessage: 'Ciclo lectivo creado.' }));
+    try {
       await loadCycles(runtime);
-    });
-    if (succeeded) setShowCreateModal(false);
+    } finally {
+      createLock.current = false;
+      setIsCreating(false);
+      requestAnimationFrame(() => createButton.current?.focus());
+    }
   }
 
   async function handleUpdate(event: FormEvent<HTMLFormElement>, cycle: AcademicCycleDto) {
@@ -760,7 +796,22 @@ export function AcademicCyclesCatalogPage() {
       page={page}
       title="Ciclos lectivos"
     >
-      <div className="crud-toolbar"><p>Los ciclos lectivos son globales y se reutilizan en todas las carreras.</p><button className="primary-button" onClick={() => setShowCreateModal(true)} type="button">Nuevo ciclo lectivo</button></div>
+      <div className="crud-toolbar">
+        <p>Los ciclos lectivos son globales y se reutilizan en todas las carreras.</p>
+        <button
+          ref={createButton}
+          className="primary-button"
+          disabled={isCreating}
+          onClick={() => {
+            setCreateForm(newAcademicCycleForm());
+            setCreateIssue(null);
+            setShowCreateModal(true);
+          }}
+          type="button"
+        >
+          Nuevo ciclo lectivo
+        </button>
+      </div>
 
       <div className="assignment-card-list">
         {cycles.map((cycle) => (
@@ -789,13 +840,49 @@ export function AcademicCyclesCatalogPage() {
           </article>
         ))}
       </div>
-      <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Nuevo ciclo lectivo" description="Definí el año, período y fechas de vigencia.">
-        <form className="modal-form" onSubmit={(event) => void handleCreate(event)}>
-          <label><span>Año</span><input autoFocus className="text-input" max={2100} min={2000} onChange={(event) => setCreateForm((current) => ({ ...current, year: Number(event.target.value) }))} required type="number" value={createForm.year} /></label>
-          <CycleMutableFields form={createForm} onChange={setCreateForm} />
-          <div className="modal-footer-actions"><button className="secondary-button" onClick={() => setShowCreateModal(false)} type="button">Cancelar</button><button className="primary-button" type="submit">Crear ciclo</button></div>
-        </form>
-      </Modal>
+      {showCreateModal ? (
+        <Modal
+          closeDisabled={isCreating}
+          description="Definí el año, período y fechas de vigencia."
+          onClose={closeCreateModal}
+          open
+          title="Nuevo ciclo lectivo"
+        >
+          <form aria-busy={isCreating} className="modal-form" noValidate onSubmit={handleCreate}>
+            <label>
+              <span>Año</span>
+              <input
+                aria-describedby={createIssue?.field === 'year' ? createErrorId : undefined}
+                aria-invalid={createIssue?.field === 'year' || undefined}
+                autoFocus
+                className="text-input"
+                disabled={isCreating}
+                max={2100}
+                min={2000}
+                name="year"
+                onChange={(event) => changeCreateForm({ ...createForm, year: event.target.value })}
+                required
+                type="number"
+                value={createForm.year}
+              />
+            </label>
+            <CycleMutableFields
+              disabled={isCreating}
+              errorField={createIssue?.field}
+              errorId={createErrorId}
+              form={createForm}
+              onChange={changeCreateForm}
+            />
+            {createIssue ? <p className="submit-error" id={createErrorId} role="alert">{createIssue.message}</p> : null}
+            <div className="modal-footer-actions">
+              <button className="secondary-button" disabled={isCreating} onClick={closeCreateModal} type="button">Cancelar</button>
+              <button className="primary-button" disabled={isCreating} type="submit">
+                {isCreating ? 'Creando…' : 'Crear ciclo'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
       <Modal open={Boolean(editingId)} onClose={() => setEditingId(null)} title="Editar ciclo lectivo" description="El año se conserva; podés ajustar período y fechas.">
         {editingId ? (() => { const item = cycles.find((cycle) => cycle.id === editingId); return item ? (
           <form className="modal-form" onSubmit={(event) => void handleUpdate(event, item)}><p className="inline-message">Año: {item.year}</p><CycleMutableFields form={editForm} onChange={setEditForm} /><div className="modal-footer-actions"><button className="secondary-button" onClick={() => setEditingId(null)} type="button">Cancelar</button><button className="primary-button" type="submit">Guardar cambios</button></div></form>
@@ -811,11 +898,11 @@ export function TeachersCatalogPage() {
   const canManageCatalog = auth.hasPermission(MANAGE_ACADEMIC_CATALOG_PERMISSION);
   const [page, setPage] = useState<BasePageState>(basePageState);
   const [teachers, setTeachers] = useState<TeacherDto[]>([]);
-  const [createForm, setCreateForm] = useState<CreateTeacherRequest>({
-    firstName: '',
-    lastName: '',
-    email: null
-  });
+  const [createForm, setCreateForm] = useState(emptyTeacherForm);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const createLock = useRef(false);
+  const createButton = useRef<HTMLButtonElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<UpdateTeacherRequest>({
     firstName: '',
@@ -823,6 +910,12 @@ export function TeachersCatalogPage() {
     email: null
   });
   const [showCreateModal, setShowCreateModal] = useState(false);
+
+  const closeCreateModal = useCallback(() => {
+    if (createLock.current) return;
+    setShowCreateModal(false);
+    requestAnimationFrame(() => createButton.current?.focus());
+  }, []);
 
   useEffect(() => {
     if (!runtime || !canManageCatalog) {
@@ -869,16 +962,32 @@ export function TeachersCatalogPage() {
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!runtime) {
+    if (!runtime || createLock.current) return;
+
+    const request = normalizeNewTeacher(createForm);
+    const validationError = validateNewTeacher(request);
+    if (validationError) {
+      setCreateError(validationError);
       return;
     }
 
-    const succeeded = await runPageAction(setPage, 'Docente creado.', 'No fue posible crear el docente.', async () => {
-      await createTeacher(normalizeTeacherRequest(createForm), runtime);
-      setCreateForm({ firstName: '', lastName: '', email: null });
+    createLock.current = true;
+    setIsCreating(true);
+    setCreateError(null);
+    setPage((current) => ({ ...current, actionError: null, successMessage: null }));
+
+    try {
+      await createTeacher(request, runtime);
+      setShowCreateModal(false);
+      setPage((current) => ({ ...current, successMessage: 'Docente creado.' }));
       await loadTeachers(runtime);
-    });
-    if (succeeded) setShowCreateModal(false);
+      requestAnimationFrame(() => createButton.current?.focus());
+    } catch (error) {
+      setCreateError(getFriendlyCatalogError(error, 'No fue posible crear el docente. Intentá nuevamente.'));
+    } finally {
+      createLock.current = false;
+      setIsCreating(false);
+    }
   }
 
   async function handleUpdate(event: FormEvent<HTMLFormElement>, teacher: TeacherDto) {
@@ -920,7 +1029,22 @@ export function TeachersCatalogPage() {
       page={page}
       title="Docentes"
     >
-      <div className="crud-toolbar"><p>Gestioná docentes y luego vinculalos a materias y ciclos lectivos.</p><button className="primary-button" onClick={() => setShowCreateModal(true)} type="button">Nuevo docente</button></div>
+      <div className="crud-toolbar">
+        <p>Gestioná docentes y luego vinculalos a materias y ciclos lectivos.</p>
+        <button
+          ref={createButton}
+          className="primary-button"
+          disabled={isCreating}
+          onClick={() => {
+            setCreateForm(emptyTeacherForm);
+            setCreateError(null);
+            setShowCreateModal(true);
+          }}
+          type="button"
+        >
+          Nuevo docente
+        </button>
+      </div>
 
       <div className="assignment-card-list">
         {teachers.map((teacher) => (
@@ -949,9 +1073,24 @@ export function TeachersCatalogPage() {
           </article>
         ))}
       </div>
-      <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Nuevo docente" description="Completá los datos básicos del docente.">
-        <form className="modal-form" onSubmit={(event) => void handleCreate(event)}><TeacherFields form={createForm} onChange={setCreateForm} /><div className="modal-footer-actions"><button className="secondary-button" onClick={() => setShowCreateModal(false)} type="button">Cancelar</button><button className="primary-button" type="submit">Crear docente</button></div></form>
-      </Modal>
+      {showCreateModal ? (
+        <Modal
+          closeDisabled={isCreating}
+          description="Completá los datos básicos del docente."
+          onClose={closeCreateModal}
+          open
+          title="Nuevo docente"
+        >
+          <form aria-busy={isCreating} className="modal-form" onSubmit={handleCreate}>
+            <CreateTeacherFields disabled={isCreating} form={createForm} onChange={setCreateForm} />
+            {createError ? <p className="submit-error" role="alert">{createError}</p> : null}
+            <div className="modal-footer-actions">
+              <button className="secondary-button" disabled={isCreating} onClick={closeCreateModal} type="button">Cancelar</button>
+              <button className="primary-button" disabled={isCreating} type="submit">{isCreating ? 'Creando…' : 'Crear docente'}</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
       <Modal open={Boolean(editingId)} onClose={() => setEditingId(null)} title="Editar docente" description="Actualizá los datos visibles del docente.">
         {editingId ? (() => { const item = teachers.find((teacher) => teacher.id === editingId); return item ? (
           <form className="modal-form" onSubmit={(event) => void handleUpdate(event, item)}><TeacherFields form={editForm} onChange={setEditForm} /><div className="modal-footer-actions"><button className="secondary-button" onClick={() => setEditingId(null)} type="button">Cancelar</button><button className="primary-button" type="submit">Guardar cambios</button></div></form>
@@ -1264,7 +1403,7 @@ function CatalogPageShell({
         </label>
       </header>
 
-      {page.loadState === 'loading' ? <p aria-live="polite">Cargando...</p> : null}
+      {page.loadState === 'loading' ? <LoadingStatus>Cargando…</LoadingStatus> : null}
       {page.loadState === 'error' ? (
         <div className="empty-detail" role="alert">
           <h3>No pudimos cargar este módulo</h3>
@@ -1365,9 +1504,15 @@ function SubjectMutableFields<T extends UpdateSubjectRequest>({
 }
 
 function CycleMutableFields<T extends UpdateAcademicCycleRequest>({
+  disabled = false,
+  errorField,
+  errorId,
   form,
   onChange
 }: {
+  disabled?: boolean;
+  errorField?: keyof AcademicCycleFormState;
+  errorId?: string;
   form: T;
   onChange: (form: T) => void;
 }) {
@@ -1375,21 +1520,47 @@ function CycleMutableFields<T extends UpdateAcademicCycleRequest>({
     <>
       <label>
         <span>Período</span>
-        <select className="text-input" onChange={(event) => onChange({ ...form, period: event.target.value as AcademicCyclePeriod })} value={form.period}>
+        <select
+          aria-describedby={errorField === 'period' ? errorId : undefined}
+          aria-invalid={errorField === 'period' || undefined}
+          className="text-input"
+          disabled={disabled}
+          name="period"
+          onChange={(event) => onChange({ ...form, period: event.target.value as AcademicCyclePeriod })}
+          value={form.period}
+        >
           {ACADEMIC_CYCLE_PERIODS.map((period) => (
-            <option key={period} value={period}>
-              {formatPeriod(period)}
-            </option>
+            <option key={period} value={period}>{formatPeriod(period)}</option>
           ))}
         </select>
       </label>
       <label>
-        <span>Fecha inicio</span>
-        <input className="text-input" onChange={(event) => onChange({ ...form, startDate: event.target.value })} required type="date" value={form.startDate} />
+        <span>Fecha de inicio</span>
+        <input
+          aria-describedby={errorField === 'startDate' ? errorId : undefined}
+          aria-invalid={errorField === 'startDate' || undefined}
+          className="text-input"
+          disabled={disabled}
+          name="startDate"
+          onChange={(event) => onChange({ ...form, startDate: event.target.value })}
+          required
+          type="date"
+          value={form.startDate}
+        />
       </label>
       <label>
-        <span>Fecha fin</span>
-        <input className="text-input" onChange={(event) => onChange({ ...form, endDate: event.target.value })} required type="date" value={form.endDate} />
+        <span>Fecha de finalización</span>
+        <input
+          aria-describedby={errorField === 'endDate' ? errorId : undefined}
+          aria-invalid={errorField === 'endDate' || undefined}
+          className="text-input"
+          disabled={disabled}
+          name="endDate"
+          onChange={(event) => onChange({ ...form, endDate: event.target.value })}
+          required
+          type="date"
+          value={form.endDate}
+        />
       </label>
     </>
   );
@@ -1473,25 +1644,53 @@ function normalizeTeacherRequest<T extends CreateTeacherRequest>(form: T): T {
   };
 }
 
+type AcademicCycleFormState = Omit<CreateAcademicCycleRequest, 'year'> & { year: string };
+
+interface AcademicCycleFormIssue {
+  field?: keyof AcademicCycleFormState;
+  message: string;
+}
+
+function newAcademicCycleForm(): AcademicCycleFormState {
+  return { year: String(new Date().getFullYear()), period: 'Annual', startDate: '', endDate: '' };
+}
+
+function validateNewAcademicCycle(form: AcademicCycleFormState): AcademicCycleFormIssue | null {
+  const year = Number(form.year);
+  if (!form.year) return { field: 'year', message: 'Ingresá el año del ciclo lectivo.' };
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    return { field: 'year', message: 'Ingresá un año entero entre 2000 y 2100.' };
+  }
+  if (!ACADEMIC_CYCLE_PERIODS.includes(form.period)) {
+    return { field: 'period', message: 'Seleccioná un período válido.' };
+  }
+  return getCycleDateIssue(form.startDate, form.endDate);
+}
+
+function getCycleDateIssue(startDate: string, endDate: string): AcademicCycleFormIssue | null {
+  const datePattern = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
+  if (!datePattern.test(startDate)) {
+    return { field: 'startDate', message: 'Ingresá una fecha de inicio válida.' };
+  }
+  if (!datePattern.test(endDate)) {
+    return { field: 'endDate', message: 'Ingresá una fecha de finalización válida.' };
+  }
+  if (startDate > endDate) {
+    return { field: 'endDate', message: 'La fecha de finalización debe ser igual o posterior a la fecha de inicio.' };
+  }
+  return null;
+}
+
 function validateDateRange(
   startDate: string,
   endDate: string,
   setPage: React.Dispatch<React.SetStateAction<BasePageState>>
 ): boolean {
-  if (!startDate || !endDate) {
-    setPage((current) => ({ ...current, actionError: 'Ingresá fecha de inicio y finalización.' }));
-    return false;
-  }
+  const issue = getCycleDateIssue(startDate, endDate);
+  if (!issue) return true;
 
-  if (startDate > endDate) {
-    setPage((current) => ({
-      ...current,
-      actionError: 'La fecha de inicio debe ser anterior o igual a la fecha de finalización.'
-    }));
-    return false;
-  }
-
-  return true;
+  setPage((current) => ({ ...current, actionError: issue.message }));
+  return false;
 }
 
 function getDependentSubjectsHelpText(

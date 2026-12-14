@@ -480,8 +480,8 @@ public sealed class AcademicCatalogService : IAcademicCatalogService
             .AsNoTracking()
             .Where(subject => subject.CareerId == careerId)
             .Where(subject => subject.IsActive)
-            .Select(subject => new AttentionSubject(subject.Id, subject.Name))
             .OrderBy(subject => subject.Name)
+            .Select(subject => new AttentionSubject(subject.Id, subject.Name))
             .ToArrayAsync(cancellationToken);
 
         if (subjects.Length > 0)

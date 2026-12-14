@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import { InstitutionBrand } from '../../components/InstitutionBrand';
+import { Icon } from '../../components/ui/Icon';
 
 interface NavItem {
   label: string;
@@ -26,6 +27,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(() => window.matchMedia('(max-width: 819px)').matches);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const mainContent = useRef<HTMLElement>(null);
+  const drawerActive = isCompact && isDrawerOpen;
   const user = auth.user;
   const fullName = user ? `${user.firstName} ${user.lastName}` : '';
   const pageTitle = pageTitles.find((item) => item.match(location.pathname))?.title ?? 'Panel';
@@ -46,6 +52,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
         label: 'Unidades académicas',
         to: '/app/academic/units',
         visible: canReadCatalog
+      },
+      {
+        label: 'Ciclos lectivos',
+        to: '/app/academic/cycles',
+        visible: auth.hasPermission('academic.catalog.manage')
       },
       {
         label: 'Plantillas de encuestas',
@@ -72,8 +83,62 @@ export function AppShell({ children }: { children?: ReactNode }) {
   );
 
   useEffect(() => {
+    const query = window.matchMedia('(max-width: 819px)');
+    function updateViewport() {
+      setIsCompact(query.matches);
+      if (!query.matches) setIsDrawerOpen(false);
+    }
+    query.addEventListener('change', updateViewport);
+    return () => query.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
     setIsDrawerOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!drawerActive) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = requestAnimationFrame(() => closeButton.current?.focus({ preventScroll: true }));
+
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [drawerActive]);
+
+  function closeDrawer() {
+    setIsDrawerOpen(false);
+    requestAnimationFrame(() => menuButton.current?.focus());
+  }
+
+  function handleDrawerKeys(event: KeyboardEvent<HTMLElement>) {
+    if (!drawerActive) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeDrawer();
+    } else if (event.key === 'Tab') {
+      const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+  }
+
+  function handleNavClick() {
+    if (drawerActive) {
+      setIsDrawerOpen(false);
+      requestAnimationFrame(() => mainContent.current?.focus());
+    }
+  }
 
   function handleLogout() {
     auth.logout();
@@ -81,17 +146,30 @@ export function AppShell({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <main className="private-shell">
+    <div className="private-shell">
+      <a className="primary-link-button skip-navigation" href="#main-content" inert={drawerActive}>Saltar al contenido</a>
       <button
         className="mobile-overlay"
         aria-label="Cerrar navegación"
-        hidden={!isDrawerOpen}
-        onClick={() => setIsDrawerOpen(false)}
+        hidden={!drawerActive}
+        onClick={closeDrawer}
+        tabIndex={-1}
         type="button"
       />
-      <aside className={`app-sidebar ${isDrawerOpen ? 'app-sidebar--open' : ''}`} id="app-sidebar">
+      <aside
+        aria-label={drawerActive ? 'Menú principal' : undefined}
+        aria-modal={drawerActive || undefined}
+        className={`app-sidebar ${drawerActive ? 'app-sidebar--open' : ''}`}
+        id="app-sidebar"
+        inert={isCompact && !drawerActive}
+        onKeyDown={handleDrawerKeys}
+        role={drawerActive ? 'dialog' : undefined}
+      >
         <div className="brand-block">
           <InstitutionBrand compact subtitle="Encuestas Académicas" />
+          <button ref={closeButton} aria-label="Cerrar menú" className="icon-button app-sidebar__close" onClick={closeDrawer} type="button">
+            <Icon name="close" />
+          </button>
         </div>
 
         <nav className="app-nav" aria-label="Navegación privada">
@@ -101,7 +179,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
               {navItems
                 .filter((item) => item.visible)
                 .map((item) => (
-                  <NavLink end={item.end} key={item.to} to={item.to}>
+                  <NavLink end={item.end} key={item.to} onClick={handleNavClick} to={item.to}>
                     {item.label}
                   </NavLink>
                 ))}
@@ -124,16 +202,17 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </div>
       </aside>
 
-      <section className="app-main">
+      <main ref={mainContent} className="app-main" id="main-content" inert={drawerActive} tabIndex={-1}>
         <header className="app-topbar">
           <button
+            ref={menuButton}
             aria-controls="app-sidebar"
-            aria-expanded={isDrawerOpen}
+            aria-expanded={drawerActive}
             className="menu-button"
             onClick={() => setIsDrawerOpen(true)}
             type="button"
           >
-            <span>Menú</span>
+            <Icon name="menu" /> Menú
           </button>
           <div>
             <p className="eyebrow">Panel de gestión</p>
@@ -142,8 +221,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </header>
 
         {children}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
 

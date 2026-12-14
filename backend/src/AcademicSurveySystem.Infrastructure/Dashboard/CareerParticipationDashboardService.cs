@@ -71,6 +71,11 @@ public sealed class CareerParticipationDashboardService : ICareerParticipationDa
             .AsNoTracking()
             .Where(assignment => assignment.CareerId == careerId
                 && assignment.AcademicCycleId == academicCycleId)
+            .OrderBy(assignment => assignment.Subject.Name)
+            .ThenBy(assignment => assignment.TeacherSubjectAssignment.Teacher.FirstName + " "
+                + assignment.TeacherSubjectAssignment.Teacher.LastName)
+            .ThenBy(assignment => assignment.Survey.Title)
+            .ThenBy(assignment => assignment.Survey.VersionNumber)
             .Select(assignment => new DashboardAssignmentProjection(
                 assignment.Id,
                 assignment.SubjectId,
@@ -83,10 +88,6 @@ public sealed class CareerParticipationDashboardService : ICareerParticipationDa
                 assignment.Survey.VersionNumber,
                 assignment.Survey.Target,
                 assignment.ExpectedRespondentCount))
-            .OrderBy(item => item.SubjectName)
-            .ThenBy(item => item.TeacherName)
-            .ThenBy(item => item.SurveyTitle)
-            .ThenBy(item => item.SurveyVersionNumber)
             .ToArrayAsync(cancellationToken);
 
         var assignmentIds = assignments.Select(assignment => assignment.SurveyAssignmentId).ToArray();

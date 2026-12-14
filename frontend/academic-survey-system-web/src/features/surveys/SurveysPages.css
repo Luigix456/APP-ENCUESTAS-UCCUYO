@@ -94,7 +94,7 @@
   }
 
   .template-filter-grid {
-    grid-template-columns: minmax(240px, 1.6fr) repeat(4, minmax(150px, 0.8fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
 
   .filter-search-field {
@@ -262,6 +262,7 @@
 }
 
 .survey-template-toolbar {
+  container: template-toolbar / inline-size;
   display: grid;
   gap: 0.85rem;
   border: 1px solid var(--color-border);
@@ -279,7 +280,7 @@
 }
 
 .survey-template-toolbar__main--career {
-  grid-template-columns: minmax(260px, 1fr) minmax(190px, 240px) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 13rem) auto auto;
 }
 
 .survey-template-status-filter {
@@ -679,9 +680,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .survey-template-toolbar__main--career {
-    grid-template-columns: 1fr;
-  }
 
   .survey-template-toolbar__main > .link-button {
     grid-column: 1 / -1;
@@ -704,4 +702,14 @@
   .survey-template-family-card__header {
     flex-direction: column;
   }
+}
+
+.survey-template-advanced-filters[hidden] { display: none; }
+@container template-toolbar (max-width: 39rem) {
+  .survey-template-toolbar__main--career { grid-template-columns: minmax(0, 1fr) auto; }
+  .survey-template-toolbar__main--career .survey-search-input { grid-column: 1 / -1; }
+}
+@container template-toolbar (max-width: 19rem) {
+  .survey-template-toolbar__main--career { grid-template-columns: minmax(0, 1fr); }
+  .survey-template-toolbar__main--career .filter-toggle-button { justify-self: start; }
 }

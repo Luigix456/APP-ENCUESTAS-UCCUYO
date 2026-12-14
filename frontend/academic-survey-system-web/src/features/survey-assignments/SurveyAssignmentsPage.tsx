@@ -1,3 +1,4 @@
+import { LoadingStatus } from '../../components/ui/LoadingStatus';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -375,7 +376,7 @@ export function SurveyAssignmentsPage({ contextual = false }: { contextual?: boo
         </label>
       </div>
 
-      {loadState === 'loading' ? <p aria-live="polite">Cargando asignaciones...</p> : null}
+      {loadState === 'loading' ? <LoadingStatus>Cargando asignaciones…</LoadingStatus> : null}
 
       {loadState === 'error' ? (
         <div className="empty-detail" role="alert">

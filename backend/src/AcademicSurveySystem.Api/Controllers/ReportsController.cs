@@ -141,6 +141,69 @@ public sealed class ReportsController : ControllerBase
             fileResult.Value.FileName);
     }
 
+    /// <summary>
+    /// Exporta en PDF la comparación de valoraciones académicas de una carrera y ciclo.
+    /// </summary>
+    [HttpGet("careers/{careerId:guid}/pdf")]
+    [Produces("application/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCareerReportPdf(
+        Guid careerId,
+        [FromQuery] Guid academicCycleId,
+        [FromServices] ICareerEvaluationReportService careerReportService,
+        CancellationToken cancellationToken)
+    {
+        SetNoStoreCacheHeaders();
+
+        if (!HasPermission(ExportReportsPermission) || !TryGetUserId(out var userId))
+        {
+            return Forbid();
+        }
+
+        var scope = await _resultsAccessService.GetDiscoveryScopeAsync(
+            userId, HasPermission(ReadAllPermission), HasPermission(ReadCareerPermission), cancellationToken);
+        if (scope.Type != ResultsAccessScopeType.All &&
+            (scope.Type != ResultsAccessScopeType.Career || !scope.CareerIds.Contains(careerId)))
+        {
+            return Forbid();
+        }
+
+        if (academicCycleId == Guid.Empty)
+        {
+            return BadRequest(CreateErrorResponse([
+                new ApplicationError("Reports.AcademicCycleRequired", "AcademicCycleId is required.")
+            ]));
+        }
+
+        var report = await careerReportService.BuildAsync(careerId, academicCycleId, scope, cancellationToken);
+        if (!report.Succeeded || report.Value is null)
+        {
+            return ToActionResult(report);
+        }
+
+        var file = await _pdfReportGenerator.GenerateCareerEvaluationReportAsync(report.Value, cancellationToken);
+        if (!file.Succeeded || file.Value is null)
+        {
+            return ToActionResult(file);
+        }
+
+        await _auditWriter.WriteAsync(
+            "reports.career_pdf_exported",
+            "reports",
+            "Career",
+            careerId,
+            "Exportó el resumen de valoraciones de una carrera en PDF.",
+            new { academicCycleId, report.Value.IncludedAssignments },
+            cancellationToken);
+        await _auditWriter.FlushAsync(cancellationToken);
+
+        return File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
+    }
+
     private async Task<IActionResult?> AuthorizeSurveyAssignmentResultsAsync(
         Guid surveyAssignmentId,
         CancellationToken cancellationToken)

@@ -16,6 +16,8 @@ import type {
   SurveyTextResultsDto
 } from '../../types/results';
 import type { SurveyReportDto } from '../../types/reports';
+import { Icon } from '../../components/ui/Icon';
+import { saveDownload } from '../../utils/saveDownload';
 import { DonutChart } from './components/DonutChart';
 import { HorizontalBar } from './components/HorizontalBar';
 import { ImprovementIndicator } from './components/ImprovementIndicator';
@@ -101,17 +103,7 @@ export function SurveyAssignmentReportPage() {
         auth.logout,
         controller.signal
       );
-      const filename =
-        getFilenameFromContentDisposition(response.contentDisposition) ?? DEFAULT_REPORT_FILENAME;
-      const url = URL.createObjectURL(response.blob);
-      const link = document.createElement('a');
-
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      saveDownload(response, DEFAULT_REPORT_FILENAME);
     } catch (error: unknown) {
       if (!isAbortError(error)) {
         setExportError(getReportExportError(error));
@@ -148,7 +140,7 @@ export function SurveyAssignmentReportPage() {
         <h2>No pudimos cargar el informe</h2>
         <p>{pageError}</p>
         <Link className="secondary-link-button" to="/app/results">
-          Volver a resultados
+          <Icon name="back" /> Volver a resultados
         </Link>
       </section>
     );
@@ -572,25 +564,6 @@ function getReportExportError(error: unknown): string {
   }
 
   return 'No fue posible generar el PDF.';
-}
-
-function getFilenameFromContentDisposition(contentDisposition: string | null): string | null {
-  if (!contentDisposition) {
-    return null;
-  }
-
-  const encodedMatch = /filename\*=UTF-8''([^;]+)/i.exec(contentDisposition);
-  if (encodedMatch?.[1]) {
-    return decodeURIComponent(encodedMatch[1].trim());
-  }
-
-  const quotedMatch = /filename="([^"]+)"/i.exec(contentDisposition);
-  if (quotedMatch?.[1]) {
-    return quotedMatch[1].trim();
-  }
-
-  const plainMatch = /filename=([^;]+)/i.exec(contentDisposition);
-  return plainMatch?.[1]?.trim() ?? null;
 }
 
 function isAbortError(error: unknown): boolean {

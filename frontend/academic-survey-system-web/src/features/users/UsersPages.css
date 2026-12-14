@@ -1,23 +1,14 @@
 /* Extracted from src/styles.css. Keep selectors semantic; avoid Bootstrap-style utility classes. */
 
-.dashboard-page,
 .users-page {
   display: grid;
   gap: 1rem;
 }
 
-.dashboard-metrics,
-.quick-link-grid,
 .users-filters,
 .user-detail-grid {
   display: grid;
   gap: 1rem;
-}
-
-.dashboard-metric-card:hover,
-.user-row:hover {
-  border-color: var(--color-accent);
-  background: #f3f7f3;
 }
 
 .users-filters {
@@ -67,9 +58,7 @@
 
 .user-row__identity-text span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 0.92rem;
 }
 
@@ -115,16 +104,14 @@
 }
 
 @media (min-width: 720px) {
-  .quick-link-grid,
-    .users-filters,
-    .user-detail-grid {
+  .users-filters {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (min-width: 720px) {
   .user-row {
-      grid-template-columns: minmax(240px, 1.3fr) minmax(150px, 0.8fr) auto auto;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto;
     }
 }
 
@@ -156,29 +143,22 @@
     }
 }
 
-.dashboard-metric-card,
-.academic-unit-card,
-.crud-summary-card,
-.filter-panel,
 .users-filters,
-.result-card,
-.metric-card,
-.survey-section,
-.survey-header,
-.status-panel,
-.response-progress {
+.user-row {
   border-color: var(--color-border);
   border-radius: 14px;
 }
 
-.dashboard-metric-card:hover,
 .user-row:hover {
   border-color: rgba(36, 91, 70, 0.36);
   background: #f8faf7;
 }
 
-.crud-toolbar,
-.filter-panel,
 .users-filters {
   background: #fbfaf7;
 }
+
+.user-detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.user-detail-grid > section { align-content: start; }
+.user-row__roles { min-width: 0; }
+.user-detail-page .checkbox-field { min-height: var(--control-height); }

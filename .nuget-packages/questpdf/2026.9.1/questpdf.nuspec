@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>QuestPDF</id>
+    <version>2026.9.1</version>
+    <title>QuestPDF — Modern PDF Generation Library for  C# and .NET</title>
+    <authors>MarcinZiabek</authors>
+    <license type="file">LICENSE.md</license>
+    <licenseUrl>https://aka.ms/deprecateLicenseUrl</licenseUrl>
+    <icon>Logo.png</icon>
+    <readme>README.md</readme>
+    <projectUrl>https://www.questpdf.com/</projectUrl>
+    <iconUrl>https://www.questpdf.com/logo.webp</iconUrl>
+    <description>QuestPDF is a modern PDF generation library for C# and .NET. Create invoices, reports, and data exports — a code-first alternative to HTML-to-PDF conversion. Merge and edit documents, generate PDF/A and accessible PDF/UA files, embed ZUGFeRD and Factur-X invoice XML. Source-available with a free Community license.</description>
+    <releaseNotes>- Updated Skia to m154.
+- Updated qpdf to 12.4.1.
+- Fixed an issue where garbage collection could corrupt PDF tag attributes during concurrent PDF generation.
+- Improved PDF/UA-1 compatibility when generating ZUGFeRD and Factur-X invoices.
+- Fixed an issue in the `DocumentOperation` API where `DocumentAttachmentRelationship.Supplement` was incorrectly mapped to `/Alternative`.
+- Improved handling of stream-writing exceptions during PDF generation.
+- The ShowInCompanion API now automatically starts the Companion App if it is not already running (requires Companion App 2026.9.0 or newer).
+- Improved exception messages related to `Settings.ThrowOnMissingFontFamilies`, `Settings.ThrowOnMissingTextGlyphs`, and `Settings.UseSystemFonts`.
+- Reduced connection time to the Companion App on Windows.
+- Added missing license files for dependencies.</releaseNotes>
+    <copyright>Marcin Ziąbek, QuestPDF contributors</copyright>
+    <tags>pdf generation creation document report invoice export tagged accessibility csharp dotnet fluent layout merge edit html</tags>
+    <repository type="git" url="https://github.com/QuestPDF/QuestPDF" commit="5a1422e15040484498236a5696d3aa9eefad8b10" />
+    <dependencies>
+      <group targetFramework="net10.0" />
+      <group targetFramework="net5.0" />
+      <group targetFramework="net6.0" />
+      <group targetFramework="net8.0" />
+      <group targetFramework=".NETStandard2.0">
+        <dependency id="System.Buffers" version="4.6.1" exclude="Build,Analyzers" />
+        <dependency id="System.Memory" version="4.6.3" exclude="Build,Analyzers" />
+        <dependency id="System.Numerics.Vectors" version="4.6.1" exclude="Build,Analyzers" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

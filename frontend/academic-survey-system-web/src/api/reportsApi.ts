@@ -35,3 +35,19 @@ export function downloadSurveyAssignmentReportPdf(
     }
   );
 }
+
+export function downloadCareerReportPdf(
+  careerId: string,
+  academicCycleId: string,
+  accessToken: string,
+  onUnauthorized: UnauthorizedHandler,
+  signal?: AbortSignal
+): Promise<ApiBinaryResponse> {
+  const query = new URLSearchParams({ academicCycleId });
+  return apiRequestBlob(`/api/reports/careers/${encodeURIComponent(careerId)}/pdf?${query}`, {
+    token: accessToken,
+    onUnauthorized,
+    signal,
+    accept: 'application/pdf'
+  });
+}

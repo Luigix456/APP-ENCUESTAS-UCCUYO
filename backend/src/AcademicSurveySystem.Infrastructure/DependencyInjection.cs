@@ -208,6 +208,7 @@ public static class DependencyInjection
         services.AddScoped<IResultsAccessService, ResultsAccessService>();
         services.AddScoped<ICareerParticipationDashboardService, CareerParticipationDashboardService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ICareerEvaluationReportService, CareerEvaluationReportService>();
         services.AddScoped<IPdfReportGenerator, QuestPdfReportGenerator>();
         services.AddScoped<IUserCareerService, UserCareerService>();
         services.AddScoped<IUserManagementService, UserManagementService>();

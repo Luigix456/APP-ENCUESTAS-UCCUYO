@@ -44,7 +44,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(36, 91, 70, 0.42);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 

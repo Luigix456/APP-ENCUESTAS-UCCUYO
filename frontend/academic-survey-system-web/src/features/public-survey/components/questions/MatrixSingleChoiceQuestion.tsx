@@ -3,13 +3,6 @@ import type { QuestionInputProps } from '../../types';
 export function MatrixSingleChoiceQuestion({ question, value, onChange }: QuestionInputProps) {
   return (
     <div className="matrix-question">
-      <div className="matrix-question__header" aria-hidden="true">
-        <span />
-        {question.options.map((option) => (
-          <span key={option.id}>{option.text}</span>
-        ))}
-      </div>
-
       {question.matrixRows.map((row) => (
         <fieldset className="matrix-question__row" key={row.id}>
           <legend>{row.text}</legend>

@@ -7,8 +7,10 @@ import {
   getCareers,
   getCareer
 } from '../../api/academicCatalogApi';
+import { Icon } from '../../components/ui/Icon';
 import { useAuth } from '../../auth/AuthProvider';
 import { CAREER_TYPES, type AcademicCycleDto, type AcademicUnitDto, type CareerDto, type CareerType } from '../../types/academicCatalog';
+import { AcademicUnitIcon } from '../academic-catalog/AcademicUnitIcon';
 import { formatAcademicCycle, formatCareerType, getFriendlyCatalogError } from '../academic-catalog/academicCatalogUi';
 import { useAcademicContext } from './AcademicContextProvider';
 
@@ -120,10 +122,13 @@ export function AcademicUnitPage() {
     <section className="app-content academic-workspace">
       <Link className="back-link" to="/app/academic/units">← Volver a unidades académicas</Link>
       <header className="workspace-hero">
-        <div>
-          <p className="eyebrow">Unidad académica</p>
-          <h2>{unit.name}</h2>
-          <p>Seleccioná una carrera para administrar su información académica.</p>
+        <div className="workspace-unit-identity">
+          <AcademicUnitIcon unit={unit} />
+          <div>
+            <p className="eyebrow">Unidad académica</p>
+            <h2>{unit.name}</h2>
+            <p>Seleccioná una carrera para administrar su información académica.</p>
+          </div>
         </div>
         <strong>{formatActiveCareerCount(careers.filter((career) => career.isActive).length)}</strong>
       </header>
@@ -290,7 +295,10 @@ export function AcademicUnitsPage() {
             <section className="unit-directory__group" key={unit.id} aria-labelledby={`unit-directory-${unit.id}`}>
               <header className="unit-directory__heading">
                 <h3 id={`unit-directory-${unit.id}`}>
-                  <Link to={`/app/academic/units/${unit.id}`}>{unit.name}</Link>
+                  <Link to={`/app/academic/units/${unit.id}`}>
+                    <AcademicUnitIcon unit={unit} />
+                    <span>{unit.name}</span>
+                  </Link>
                 </h3>
                 <span>{formatActiveCareerCount(careers.length)}</span>
               </header>
@@ -300,7 +308,7 @@ export function AcademicUnitsPage() {
                     <li key={career.id}>
                       <Link to={`/app/academic/units/${unit.id}/careers/${career.id}`}>
                         <span>{career.name}</span>
-                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+                        <Icon name="right" />
                       </Link>
                     </li>
                   ))}
@@ -486,10 +494,7 @@ export function CareerWorkspacePage({ children }: { children?: ReactNode }) {
         <div className="workspace-cycle-select">
           <label htmlFor="career-workspace-cycle">Ciclo lectivo</label>
           <span className="workspace-cycle-select__field">
-            <svg aria-hidden="true" className="workspace-cycle-select__calendar" viewBox="0 0 24 24">
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M16 3v4M8 3v4M3 10h18" />
-            </svg>
+            <Icon className="workspace-cycle-select__calendar" name="calendar" />
             <select
               id="career-workspace-cycle"
               className="text-input"
@@ -504,9 +509,7 @@ export function CareerWorkspacePage({ children }: { children?: ReactNode }) {
                 </option>
               ))}
             </select>
-            <svg aria-hidden="true" className="workspace-cycle-select__chevron" viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <Icon className="workspace-cycle-select__chevron" name="down" />
           </span>
         </div>
       </header>

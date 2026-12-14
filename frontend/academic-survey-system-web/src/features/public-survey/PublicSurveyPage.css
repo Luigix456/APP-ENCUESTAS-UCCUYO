@@ -15,20 +15,19 @@
 
 .submit-bar {
   position: sticky;
-  bottom: 0;
-  margin: 0 -1rem -1rem;
-  border-top: 1px solid var(--color-border);
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
+  bottom: max(.35rem, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: .65rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
 }
 
-@media (min-width: 680px) {
-  .submit-bar {
-    margin: 0;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-  }
+@media (max-width: 580px) {
+  .submit-bar .primary-button { width: 100%; }
 }
 
 /* Extracted from src/styles.css. Keep selectors semantic; avoid Bootstrap-style utility classes. */
@@ -45,9 +44,9 @@
 
 .survey-header,
 .status-panel {
-  border: 1px solid #dedbd2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--color-surface);
   box-shadow: 0 14px 34px rgba(24, 33, 47, 0.08);
 }
 
@@ -57,7 +56,7 @@
 
 .status-panel {
   width: min(100%, 640px);
-  margin: 18vh auto 0;
+  margin: clamp(2rem, 12vh, 8rem) auto 0;
   padding: 1.5rem;
 }
 
@@ -70,7 +69,7 @@
 
 .survey-meta div {
   min-width: 0;
-  border-left: 4px solid #dedbd2;
+  border-left: 4px solid var(--color-border);
   padding-left: 0.75rem;
 }
 
@@ -93,9 +92,9 @@
 }
 
 .survey-section {
-  border: 1px solid #dedbd2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--color-surface);
   padding: 1rem;
 }
 
@@ -111,6 +110,7 @@
 .question {
   display: grid;
   gap: 0.85rem;
+  min-width: 0;
   margin: 0;
   border: 0;
   border-top: 1px solid #e8e5de;
@@ -157,7 +157,7 @@
   place-items: center;
   min-width: 48px;
   min-height: 48px;
-  border: 1px solid #dedbd2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #fbfaf7;
 }
@@ -178,7 +178,7 @@
 }
 
 .rating-option input:checked + span {
-  color: #ffffff;
+  color: var(--color-surface);
   background: #2f765b;
 }
 
@@ -187,13 +187,9 @@
   gap: 0.75rem;
 }
 
-.matrix-question__header {
-  display: none;
-}
-
 .matrix-question__row {
   margin: 0;
-  border: 1px solid #dedbd2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 0.75rem;
 }
@@ -213,7 +209,13 @@
   display: flex;
   gap: 0.55rem;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--control-height);
+  min-width: 0;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  padding: .45rem .55rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .survey-list-card header,
@@ -232,9 +234,7 @@
 @media (min-width: 680px) {
   .survey-header,
     .status-panel,
-    .survey-section,
-    .login-card,
-    .app-content {
+    .survey-section {
       padding: 1.5rem;
     }
 }
@@ -251,17 +251,6 @@
     }
 }
 
-@media (min-width: 900px) {
-  .matrix-question__header {
-      display: grid;
-      grid-template-columns: minmax(180px, 1.4fr) repeat(auto-fit, minmax(96px, 1fr));
-      gap: 0.5rem;
-      color: #666b64;
-      font-size: 0.82rem;
-      font-weight: 800;
-      text-align: center;
-    }
-}
 
 .survey-shell {
   padding: clamp(0.75rem, 3vw, 1.5rem);
@@ -317,3 +306,18 @@
   height: 4px;
   background: linear-gradient(90deg, var(--color-primary), var(--color-brand-gold));
 }
+
+.survey-section, .survey-header, .status-panel { border-radius: var(--radius-lg); }
+.survey-section { box-shadow: none; }
+.survey-form { padding-bottom: .25rem; }
+.question { scroll-margin: 1rem 0 5rem; }
+.question[aria-invalid="true"] legend > span { color: var(--color-danger-strong); }
+.rating-option { position: relative; cursor: pointer; }
+.rating-option input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.matrix-question__row { min-width: 0; }
+.matrix-question__options, .option-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.option-list > .choice-control--stacked { grid-column: 1 / -1; }
+:is(.choice-control, .matrix-question__options label):has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
+:is(.choice-control, .matrix-question__options label):has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.choice-control input, .matrix-question input { flex-shrink: 0; }
+.choice-control span { overflow-wrap: anywhere; min-width: 0; }
