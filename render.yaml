@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: encuestas-academicas
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /api/health
+    envVars:
+      - key: Hosting__BehindHttpsProxy
+        value: "true"
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: encuestas-academicas-db
+          property: connectionString
+
+databases:
+  - name: encuestas-academicas-db
+    databaseName: academic_survey_db
+    plan: free
+    region: ohio
+    ipAllowList: []

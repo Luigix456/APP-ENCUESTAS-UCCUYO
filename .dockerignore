@@ -1,0 +1,16 @@
+.git
+.agents
+.vs
+.npm-cache
+.nuget-packages
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/.npmrc
+**/appsettings.Local.json
+**/secrets.json
+**/*.pfx
+**/*.key

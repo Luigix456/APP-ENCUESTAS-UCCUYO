@@ -18,7 +18,7 @@ public sealed class ApplicationDbContextFactory
         }
 
         var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
-        optionsBuilder.UseNpgsql(connectionString);
+        optionsBuilder.UseNpgsql(PostgresConnectionString.Normalize(connectionString));
 
         return new ApplicationDbContext(optionsBuilder.Options);
     }

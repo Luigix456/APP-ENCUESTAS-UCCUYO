@@ -1184,6 +1184,52 @@ npm install
 npm run dev
 ```
 
+## Desplegar en Render Hobby
+
+El Blueprint [render.yaml](render.yaml) crea un Web Service Docker y una base Render Postgres en Ohio, ambos con instancias Free. El [Dockerfile](Dockerfile) compila React y ASP.NET Core y sirve la aplicación, `/api` y `/hubs` en el mismo dominio. El frontend usa ese dominio para los QR. Render asigna la cadena interna de PostgreSQL, genera la clave JWT y comprueba `/api/health`.
+
+### Crear los recursos
+
+1. Subí los cambios del proyecto a la rama que conectarás a Render. En Render, elegí **New → Blueprint**, autorizá el repositorio y seleccioná el archivo `render.yaml`.
+2. Revisá que los dos recursos muestren el plan **Free** y aplicá el Blueprint. La URL pública aparecerá en el Web Service. La base empieza vacía y bloquea conexiones externas de forma predeterminada.
+3. En la base de Render, agregá temporalmente la IP pública de tu PC como regla `/32` en **Networking → Inbound IP Rules**. Desde **Connect**, obtené la **External Database URL**. Usá solamente una base y una cuenta de demostración para una presentación pública.
+
+### Inicializar una base vacía
+
+Desde la raíz del proyecto, en PowerShell con `dotnet-ef` 8.x instalado, ingresá la URL externa completa de Render. La conexión externa debe incluir `sslmode=require` o `sslmode=verify-full`.
+
+```powershell
+$url = Read-Host 'External Database URL de Render' -AsSecureString
+$env:ConnectionStrings__DefaultConnection = [System.Net.NetworkCredential]::new('', $url).Password
+
+dotnet ef database update --project backend/src/AcademicSurveySystem.Infrastructure --startup-project backend/src/AcademicSurveySystem.Api
+```
+
+Cuando las migraciones terminen correctamente, creá la cuenta de demostración y cargá el catálogo. Usá una contraseña propia para esta instancia.
+
+```powershell
+$env:InitialAdmin__FirstName = 'Admin'
+$env:InitialAdmin__LastName = 'Demo'
+$env:InitialAdmin__Email = Read-Host 'Correo del administrador de demo'
+$password = Read-Host 'Contraseña nueva' -AsSecureString
+$env:InitialAdmin__Password = [System.Net.NetworkCredential]::new('', $password).Password
+dotnet run --project backend/src/AcademicSurveySystem.Api -- --bootstrap-admin
+Remove-Item Env:InitialAdmin__Password,Env:InitialAdmin__FirstName,Env:InitialAdmin__LastName,Env:InitialAdmin__Email
+
+dotnet run --project backend/src/AcademicSurveySystem.Api -- --seed-uccuyo-academic-catalog
+dotnet run --project backend/src/AcademicSurveySystem.Api -- --seed-uccuyo-subject-plans
+Remove-Item Env:ConnectionStrings__DefaultConnection
+```
+
+Si ya tenés un respaldo autorizado de una base de demostración, podés restaurarlo en la base nueva en lugar de crear los datos iniciales. Aplicá después las migraciones pendientes. Al terminar, quitá la regla de IP externa. Para futuras versiones con migraciones nuevas, repetí el comando de actualización antes de desplegar la versión que las requiere.
+
+### Verificar la publicación
+
+- Abrí `/api/health` en la URL del Web Service y comprobá que PostgreSQL figure como `Healthy`. Este chequeo verifica la conexión. El inicio de sesión comprueba que el esquema y la cuenta ya estén disponibles.
+- Iniciá sesión, recargá una pantalla interna y verificá que abra directamente. Creá o seleccioná un ciclo lectivo para probar el seguimiento académico.
+- Abrí una sesión, comprobá que el QR apunte al dominio HTTPS publicado y enviá una respuesta desde el celular. Confirmá el contador en vivo, cerrá la sesión y descargá el PDF del ciclo.
+- En el plan gratuito, el Web Service se pone en reposo y Postgres caduca a los 30 días. Conservá un respaldo propio de la base de demostración. [Límites de Render Free](https://render.com/docs/free)
+
 ## Manual de las operaciones del MVP
 
 1. **Ajustar permisos de una cuenta.** Ingresar a **Usuarios**, abrir el detalle de la cuenta y editar **Permisos de encuestas**. Se pueden heredar los permisos de los roles o elegir permisos de plantillas, sesiones, resultados e informes para esa cuenta. La consulta de resultados institucionales requiere un rol de Administración o Decana. El alcance por carrera se configura en **Carreras asociadas**. Los cambios se incorporan al JWT del próximo inicio de sesión. Los JWT ya emitidos conservan sus permisos hasta vencer.

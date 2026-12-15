@@ -184,7 +184,16 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+if (!app.Configuration.GetValue<bool>("Hosting:BehindHttpsProxy"))
+{
+    app.UseHttpsRedirection();
+}
+
+var serveFrontend = !maintenanceCommand && app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists;
+if (serveFrontend)
+{
+    app.UseStaticFiles();
+}
 
 if (!maintenanceCommand)
 {
@@ -251,6 +260,14 @@ app.MapHealthChecks("/api/health", new HealthCheckOptions
         await context.Response.WriteAsync(JsonSerializer.Serialize(response));
     }
 });
+
+if (serveFrontend)
+{
+    app.MapFallbackToFile("/", "index.html");
+    app.MapFallbackToFile("/login", "index.html");
+    app.MapFallbackToFile("/app/{*path:nonfile}", "index.html");
+    app.MapFallbackToFile("/survey/{*path:nonfile}", "index.html");
+}
 
 if (bootstrapAdmin)
 {

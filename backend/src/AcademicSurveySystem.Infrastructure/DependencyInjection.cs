@@ -181,8 +181,9 @@ public static class DependencyInjection
                 .ValidateOnStart();
         }
 
+        var postgresConnectionString = PostgresConnectionString.Normalize(connectionString);
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(connectionString));
+            options.UseNpgsql(postgresConnectionString));
 
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
